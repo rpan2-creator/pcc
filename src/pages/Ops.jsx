@@ -99,7 +99,7 @@ function Overview({ s }) {
   return (
     <div className="page wide">
       <div className="pagehead">
-        <div><div className="eyebrow"><Radar size={13} />Overview · {DISTRICTS.length} districts · {Object.keys(DEPARTMENTS).length} departments</div><h1>Good morning, Dana</h1><p>Every report in Riverton flows through here. The AI sorts and routes it; you only step in where it is unsure, where work is late, or where a plan needs approval.</p></div>
+        <div><h1>Good morning, Dana</h1><p>The AI sorts and routes. You step in only where it asks.</p></div>
         <div className="actions"><Link to="/ops/map" className="btn"><MapIcon size={15} />Open live map</Link><Link to="/ops/decisions" className="btn primary go">{nDec} decision{nDec === 1 ? '' : 's'} for you<ArrowRight size={15} /></Link></div>
       </div>
 
@@ -112,7 +112,7 @@ function Overview({ s }) {
         <div className="grid">
           <div className="card" style={{ overflow: 'hidden' }}>
             <div className="cardhead"><h3>Live city map</h3><span className="sub">{open.length} open · click a dot for details</span><span className="right"><Link to="/ops/map" className="btn sm ghost">Full map<ArrowRight size={13} /></Link></span></div>
-            <div style={{ padding: 8 }}><MapView requests={open} onSelect={id => navigate(`/ops/requests/${id}`)} now={s.now} height={470} /></div>
+            <div style={{ padding: 8 }}><MapView requests={[...open].map(q => ({ q, sc: priorityOf(q, s).score })).sort((a, b) => b.sc - a.sc).slice(0, 60).map(x => x.q)} total={open.length} onSelect={id => navigate(`/ops/requests/${id}`)} now={s.now} height={470} /></div>
           </div>
           <div className="card">
             <div className="cardhead"><h3>Most urgent right now</h3><span className="sub">ranked by the AI with your priority rules</span><span className="right"><Link to="/ops/requests" className="btn sm">All requests</Link></span></div>
@@ -264,7 +264,7 @@ function Decisions({ s }) {
   const tabs = [['unsure', 'AI is unsure', review.length], ['late', 'Late work', esc.length], ['plans', 'Plans to approve', props.filter(p => p.status === 'pending').length]]
   return (
     <div className="page">
-      <div className="pagehead"><div><div className="eyebrow"><Inbox size={13} />Decisions</div><h1>Only the calls that need a person</h1><p>The AI acts on its own when it is at least {s.rules.threshold}% sure. Everything else lands here with its best guess and the reason it stopped.</p></div></div>
+      <div className="pagehead"><div><h1>Needs your decision</h1><p>Below {s.rules.threshold}% sure, the AI stops and asks you.</p></div></div>
       <div className="seg" style={{ marginBottom: 16 }}>{tabs.map(([k, l, n]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}{n > 0 && <span className="pill" style={{ marginLeft: 6, height: 18, padding: '0 6px', background: 'var(--mintbg)', color: 'var(--mint)' }}>{n}</span>}</button>)}</div>
       {tab === 'unsure' && <div className="grid">{review.map(q => <ReviewCard key={q.id} q={q} s={s} />)}{!review.length && <Empty text="The AI is confident about everything right now." />}</div>}
       {tab === 'late' && <div className="grid">{esc.map(q => (
@@ -389,7 +389,7 @@ function Requests({ s }) {
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
   return (
     <div className="page wide">
-      <div className="pagehead"><div><div className="eyebrow"><ListChecks size={13} />All requests</div><h1>Every problem residents reported</h1><p><Num value={rows.length} /> shown, most urgent first.</p></div></div>
+      <div className="pagehead"><div><h1>All requests</h1><p><Num value={rows.length} /> shown, most urgent first.</p></div></div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         <button className={`chip ${f.domain === 'all' ? 'on' : ''}`} onClick={() => set('domain', 'all')}>All types</button>
         {Object.entries(DOMAINS).map(([k, d]) => <button key={k} className={`chip ${f.domain === k ? 'on' : ''}`} onClick={() => set('domain', k)}>{d.label}</button>)}
@@ -418,7 +418,7 @@ function Settings({ s }) {
   const HELP = { safety: 'How dangerous it is, plus schools and hospitals nearby', community: 'Votes and number of reports from residents', age: 'Time open compared with the target for that type', resources: 'Whether the department has crews free', equity: 'Boost for districts that waited longer than the city median' }
   return (
     <div className="page wide">
-      <div className="pagehead"><div><div className="eyebrow"><SlidersHorizontal size={13} />Priority settings</div><h1>Decide how the AI ranks work</h1><p>Move a slider and watch the queue re-rank live. Nothing changes for departments until you apply it.</p></div>
+      <div className="pagehead"><div><h1>Priority rules</h1><p>Drag a slider, preview the new order, then apply.</p></div>
         <div className="actions"><button className="btn" onClick={() => { Object.entries({ safety: 35, community: 15, age: 20, resources: 15, equity: 15 }).forEach(([k, v]) => setWeight(k, v)); setDirty(true) }}>Restore defaults</button><button className="btn primary" disabled={!dirty} onClick={() => { commitWeights(base.current.slice(0, 5)); base.current = ranked.map(x => x.q.id); setDirty(false) }}>Apply to the city</button></div>
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'minmax(300px, .85fr) minmax(0, 1.15fr)', alignItems: 'start' }}>
@@ -477,7 +477,7 @@ function HistoryPage({ s }) {
   const rows = s.audit.filter(a => who === 'all' || (who === 'agent' ? a.actor === 'agent' : a.actor !== 'agent'))
   return (
     <div className="page wide">
-      <div className="pagehead"><div><div className="eyebrow"><History size={13} />Activity history</div><h1>Everything that happened, and why</h1><p>Every action by the AI or a person is kept with its reason and the state before it, so it can be checked or undone.</p></div>
+      <div className="pagehead"><div><h1>Activity log</h1><p>Every action, with its reason. Anything can be undone.</p></div>
         <div className="actions"><div className="seg">{[['all', 'Everyone'], ['agent', 'AI only'], ['people', 'People only']].map(([k, l]) => <button key={k} className={who === k ? 'on' : ''} onClick={() => setWho(k)}>{l}</button>)}</div></div>
       </div>
       <div className="card">

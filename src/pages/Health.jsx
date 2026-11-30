@@ -26,7 +26,7 @@ export default function Health({ s, base = '/ops/requests/', title = 'City healt
   const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
   return (
     <div className="page" style={{ maxWidth: 1400 }}>
-      <div className="pagehead"><div><div className="eyebrow"><HeartPulse size={13} />{title}</div><h1>How Riverton is doing, right now</h1><p>One score from every open problem in the city: how many there are, how late they are, and whether fixes stick. It moves as crews fix things and residents confirm.</p></div></div>
+      <div className="pagehead"><div><h1>City health</h1><p>One live score across every city service.</p></div></div>
 
       <div className="grid" style={{ gridTemplateColumns: '340px minmax(0, 1fr)', alignItems: 'stretch', marginBottom: 14 }}>
         <div className="card spot" style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>

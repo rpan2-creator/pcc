@@ -32,7 +32,7 @@ export default function Council({ sub, id }) {
 function Patterns() {
   return (
     <div className="page" style={{ maxWidth: 1300 }}>
-      <div className="pagehead"><div><div className="eyebrow"><Repeat size={13} />Repeat problems</div><h1>Where fixing the cause beats fixing the symptom</h1><p>The AI looks across a year of requests for spots that keep coming back, and estimates what a lasting fix would save. These are suggestions for budget talks, not decisions.</p></div></div>
+      <div className="pagehead"><div><h1>Repeat problems</h1><p>Spots that keep coming back, and what a lasting fix would save.</p></div></div>
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card kpi spot"><div className="l"><Landmark size={14} />Requests this year</div><div className="v"><Num value={6840} /></div><div className="d">across 19 kinds of problems</div></div>
         <div className="card kpi spot"><div className="l">Median days to fix</div><div className="v"><Num value={2.9} decimals={1} /></div><div className="d good">4.6 before the PCC pilot</div></div>

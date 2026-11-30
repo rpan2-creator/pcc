@@ -46,13 +46,12 @@ export default function Resident({ sub, id }) {
   const cur = sub === 'issue' ? s.requests.find(x => x.id === id) : null
   const left = (
     <>
-      <div className="eyebrow">Resident app · Riverton 311</div>
-      <h2>Report any city problem, then watch it get fixed</h2>
-      <p>A photo and a sentence is enough. Residents see what neighbors already reported, vote on what matters, and get real time estimates from the same system city staff and crews work in.</p>
-      <div className="col" style={{ gap: 8, marginTop: 18 }}>
-        <span className="chip"><Phone size={13} />311 calls land in the same queue</span>
-        <span className="chip"><Mail size={13} />Paper mail is scanned in too</span>
-        <span className="chip"><Sparkles size={13} />Duplicates merge into one request with votes</span>
+      <h2>Riverton 311</h2>
+      <p>Report it. Watch it get fixed.</p>
+      <div className="feat3">
+        <div><span><Camera size={18} /></span><b>Photo + one sentence</b><small>AI picks the type</small></div>
+        <div><span><ChevronUp size={18} /></span><b>Vote, don't repeat</b><small>Duplicates merge</small></div>
+        <div><span><BellRing size={18} /></span><b>Real time estimates</b><small>Text at every step</small></div>
       </div>
     </>
   )
@@ -172,8 +171,7 @@ function Home({ s }) {
           <button className={`fchip ${dom === 'all' ? 'on' : ''}`} onClick={() => setDom('all')}>All</button>
           {Object.entries(DOMAINS).map(([k, d]) => <button key={k} className={`fchip ${dom === k ? 'on' : ''}`} onClick={() => setDom(k)}>{d.label.split(' & ')[0]}</button>)}
         </div>
-        <div className="row" style={{ margin: '4px 4px 8px' }}><b style={{ fontSize: 14 }}>Already reported nearby</b><span className="spacer" /><span className="tiny muted">{near.length} open</span></div>
-        <div className="tiny muted" style={{ margin: '-4px 4px 10px', lineHeight: 1.4 }}>Same problem? Vote it up instead of reporting again. Votes help the city decide what comes first.</div>
+        <div className="row" style={{ margin: '6px 4px 10px' }}><b style={{ fontSize: 15 }}>Nearby</b><span className="tiny muted" style={{ marginLeft: 6 }}>{near.length} open</span><span className="spacer" /><span className="votehint"><ChevronUp size={12} strokeWidth={3} />Same problem? Vote</span></div>
         {near.slice(0, 12).map((q, i) => <IssueRow key={q.id} q={q} s={s} i={i} />)}
       </div>
     </>

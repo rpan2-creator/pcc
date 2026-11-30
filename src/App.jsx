@@ -23,8 +23,19 @@ export default function App() {
       sp.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`
       b.appendChild(sp); setTimeout(() => sp.remove(), 650)
     }
+    // segmented controls: one indicator that slides to the selected option
+    const place = () => document.querySelectorAll('.seg').forEach(seg => {
+      const on = seg.querySelector(':scope > button.on'); if (!on) { seg.classList.remove('slid'); return }
+      const x = on.offsetLeft + 'px', w = on.offsetWidth + 'px'
+      if (seg.style.getPropertyValue('--sx') !== x || seg.style.getPropertyValue('--sw') !== w) { seg.style.setProperty('--sx', x); seg.style.setProperty('--sw', w) }
+      if (!seg.classList.contains('slid')) requestAnimationFrame(() => seg.classList.add('slid'))
+    })
+    let raf = 0
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place) })
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+    addEventListener('resize', place); place()
     addEventListener('pointermove', move); addEventListener('pointerdown', down)
-    return () => { removeEventListener('pointermove', move); removeEventListener('pointerdown', down) }
+    return () => { mo.disconnect(); removeEventListener('resize', place); removeEventListener('pointermove', move); removeEventListener('pointerdown', down) }
   }, [])
 
   const path = usePath()

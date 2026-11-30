@@ -64,12 +64,12 @@ function useReveal() {
 }
 
 const PIPE = [
-  ['res', Camera, 'A resident reports', 'App, web, 311 call or letter. One sentence and a photo.', 'Resident'],
-  ['ai', Layers, 'AI sorts and merges', 'Picks the type, finds the spot, folds duplicates into one request with votes.', 'AI agent'],
-  ['ai', Route, 'AI routes and ranks', 'Sends it to the right department, scored by safety, votes, wait and fairness.', 'AI agent'],
-  ['staff', Wrench, 'The city fixes it', 'The department accepts, books a crew, and closes it with an after photo.', 'City staff'],
-  ['ai', BellRing, 'AI keeps everyone told', 'Real time estimates, reminders when work slips, escalation when it slips twice.', 'AI agent'],
-  ['res', Check, 'Resident confirms', 'They check the after photo. City health goes up.', 'Resident'],
+  ['res', Camera, 'Report', 'Photo + one sentence', 'Resident'],
+  ['ai', Layers, 'Sort & merge', 'Duplicates become votes', 'AI'],
+  ['ai', Route, 'Route & rank', 'Right team, right order', 'AI'],
+  ['staff', Wrench, 'Fix', 'Crew closes with a photo', 'Staff + crew'],
+  ['ai', BellRing, 'Keep everyone told', 'Real dates, auto follow-up', 'AI'],
+  ['res', Check, 'Confirm', 'Resident checks the fix', 'Resident'],
 ]
 
 export default function Landing() {
@@ -102,7 +102,7 @@ export default function Landing() {
         <div className="hero-center">
           <span className="hero-tag"><b>AI agent</b>for city services · City of Riverton pilot</span>
           <h1 style={{ marginTop: 22 }}>Every city problem.<br /><span className="glow">One coordinator.</span></h1>
-          <p>PCC is an AI agent that sits between residents and city departments. It sorts every complaint, merges duplicates, sends each one to the right team, follows up when work slips, and tells residents when their problem will actually be fixed.</p>
+          <p>An AI coordinator between residents, city staff and field crews.</p>
           <div className="hero-portals">
             <Link to="/ops" className="hp spot"><span className="pi"><Building2 size={22} /></span><span><b>City staff console</b><small>Operations, departments, council</small></span><ArrowRight className="go" size={18} /></Link>
             <Link to="/resident" className="hp res spot"><span className="pi"><Smartphone size={22} /></span><span><b>Resident app</b><small>Report, vote, track a fix</small></span><ArrowRight className="go" size={18} /></Link>
@@ -116,34 +116,32 @@ export default function Landing() {
       </header>
 
       <section className="lsec reveal" id="who">
-        <h2>Residents report. Departments fix.<br />PCC does everything in between.</h2>
-        <p className="lead">Today a pothole report becomes an email, a spreadsheet row and three phone calls. Six neighbors report the same thing and nobody tells any of them what happens next. PCC takes over that coordination work, and leaves every real decision to people.</p>
-        <div className="who3">
+        <h2>Three apps. One loop.</h2>
+        <div className="showcase" onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--rx', ((e.clientY - r.top) / r.height - .5).toFixed(3)); e.currentTarget.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5).toFixed(3)) }} onMouseLeave={e => { e.currentTarget.style.setProperty('--rx', 0); e.currentTarget.style.setProperty('--ry', 0) }}>
+          <Link to="/ops" className="sc-browser"><div className="sc-bar"><i /><i /><i /><span>pcc · staff console</span></div><img src="/shots/staff.jpg" alt="Staff console overview with live city map" /></Link>
+          <Link to="/resident" className="sc-phone left"><img src="/shots/resident.webp" alt="Resident app home with nearby problems" /></Link>
+          <Link to="/crew" className="sc-phone right"><img src="/shots/crew.webp" alt="Crew app with today's jobs" /></Link>
+        </div>
+        <div className="who3 slim">
           {[
-            [Smartphone, 'var(--blue)', 'var(--bluebg)', 'Residents', 'Report anything in a sentence and a photo, see what neighbors already reported, and get a real date.', ['Upvote instead of re-reporting', 'Plain-language status and time estimate', 'Confirm the fix from the after photo'], '/resident', 'Open the resident app'],
-            [Building2, 'var(--mint)', 'var(--mintbg)', 'City staff', 'A command center for operations and a clean work queue for each department, already sorted and ranked.', ['Only the unsure calls reach a person', 'Reminders and escalations run themselves', 'Every AI action can be explained and undone'], '/ops', 'Open the staff console'],
-            [Landmark, 'var(--violet)', 'rgba(242,181,107,.12)', 'Council & public', 'A live City Health index: what is broken, where, for how long, and where the money goes.', ['Health score for every service area', 'Fairness across districts', 'Repeat problems worth a lasting fix'], '/council', 'Open city health'],
-          ].map(([I, c, bg, t, p, li, to, cta]) => (
-            <div key={t} className="card whocard spot lift">
-              <span className="wi" style={{ background: bg, color: c }}><I size={22} /></span>
-              <b>{t}</b><p>{p}</p>
-              <ul>{li.map(x => <li key={x}><Check size={14} />{x}</li>)}</ul>
-              <Link to={to} className="open" style={{ color: c }}>{cta}<ArrowRight size={14} /></Link>
-            </div>
+            [Smartphone, 'Residents', 'Report, vote, confirm', '/resident'],
+            [Building2, 'City staff', 'Decide, assign, oversee', '/ops'],
+            [HardHat, 'Field crews', 'Check in, fix, photo', '/crew'],
+          ].map(([I, t, p, to]) => (
+            <Link key={t} to={to} className="card whocard spot lift"><span className="wi"><I size={20} /></span><span><b>{t}</b><small>{p}</small></span><ArrowRight size={16} className="go" /></Link>
           ))}
         </div>
       </section>
 
       <section className="lsec reveal" id="how">
-        <h2>From a report to a confirmed fix</h2>
-        <p className="lead">Six steps. The AI handles the three that used to eat staff time, and every step is visible to the people involved.</p>
+        <h2>From report to confirmed fix</h2>
         <div className="pipeline">
           <div className="pipe-line"><i /></div>
           {PIPE.map(([k, I, t, p, who], i) => (
             <div key={t} className={`pst ${k}`} style={{ transitionDelay: `${i * 80}ms` }}>
               <div className="pic"><I size={28} /></div>
               <b>{t}</b><p>{p}</p>
-              <span className="who" style={{ background: k === 'ai' ? 'var(--mintbg)' : k === 'res' ? 'var(--bluebg)' : 'rgba(var(--ink), .06)', color: k === 'ai' ? 'var(--mint)' : k === 'res' ? 'var(--blue)' : 'var(--tx2)' }}>{who}</span>
+              <span className={`who w-${k}`}>{who}</span>
             </div>
           ))}
         </div>
@@ -151,7 +149,7 @@ export default function Landing() {
 
       <section className="lsec reveal" id="problems">
         <h2>Not just potholes and snow</h2>
-        <p className="lead">PCC covers {Object.keys(CATEGORIES).length} kinds of problems across seven service areas and six departments. Each has its own owner, safety rules and target time.</p>
+        <p className="lead">{Object.keys(CATEGORIES).length} problem types · 7 service areas · 6 departments</p>
         <div className="domains">
           {Object.entries(DOMAINS).map(([k, d]) => (
             <div key={k} className="card dom spot lift">
@@ -160,15 +158,15 @@ export default function Landing() {
             </div>
           ))}
           <div className="card dom" style={{ background: 'linear-gradient(135deg, var(--mintbg), transparent)', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-            <b style={{ fontSize: 15 }}>Something else?</b>
-            <p className="small dim" style={{ marginTop: 6, lineHeight: 1.5 }}>Residents can just describe it. The AI picks the closest type, and if it is not sure, a coordinator decides.</p>
+            <Sparkles size={20} />
+            <b style={{ fontSize: 15, marginTop: 10 }}>Something else?</b>
+            <p className="small dim" style={{ marginTop: 4 }}>Just describe it. The AI sorts it.</p>
           </div>
         </div>
       </section>
 
       <section className="lsec reveal" id="health">
-        <h2>The health of the city, in one number</h2>
-        <p className="lead">Because every complaint flows through one place, PCC can show how each service is really doing, live, to staff, council and residents alike.</p>
+        <h2>City health, live</h2>
         <div className="card healthband spot">
           <div style={{ display: 'grid', placeItems: 'center' }}><HealthRing value={h.index} size={220} stroke={14} label="City health index" sub="live from the demo" /></div>
           <div>
@@ -187,22 +185,21 @@ export default function Landing() {
 
       <section className="lsec reveal">
         <h2>People stay in charge</h2>
-        <p className="lead">The AI coordinates. It does not make the calls that matter.</p>
         <div className="principles">
           {[
-            [ShieldCheck, 'It stops when it is unsure', 'Below the confidence level the city sets, a report goes to a coordinator with the AI\'s best guess and its reason.'],
-            [Users, 'Big changes need approval', 'A new snow plan that changes many residents\' times waits for a manager to approve it.'],
-            [Undo2, 'Every action can be undone', 'Each step is logged with what it did, why, and the state before it. One click puts it back.'],
-            [Scale, 'Fairness is a setting', 'Districts that wait longer get a boost, and the city decides how strong it is.'],
-            [Sparkles, 'It explains every ranking', '"Why" on any request shows the five factors behind its priority score.'],
-            [Building2, 'It works with what the city has', 'PCC reads and writes to the existing 311, work order, fleet and GIS systems.'],
-          ].map(([I, t, p]) => <div key={t} className="card spot lift"><I size={20} color="var(--mint)" /><b>{t}</b><p>{p}</p></div>)}
+            [ShieldCheck, 'Stops when unsure', 'A person decides'],
+            [Users, 'Big changes need approval', 'Managers sign off'],
+            [Undo2, 'Everything can be undone', 'One click back'],
+            [Scale, 'Fairness is a setting', 'The city sets it'],
+            [Sparkles, 'Explains every ranking', 'Five clear factors'],
+            [Building2, 'Works with existing systems', '311, work orders, GIS'],
+          ].map(([I, t, p]) => <div key={t} className="card spot lift prin"><span className="pi2"><I size={20} /></span><b>{t}</b><p>{p}</p></div>)}
         </div>
       </section>
 
       <section className="lsec reveal" style={{ textAlign: 'center' }}>
         <h2>See it work</h2>
-        <p className="lead" style={{ margin: '14px auto 0' }}>Follow one pothole from Priya's phone to a crew and back, then a snowstorm where two plows break down.</p>
+        <p className="lead" style={{ margin: '14px auto 0' }}>One pothole, from a phone to a crew and back.</p>
         <div className="row" style={{ gap: 10, justifyContent: 'center', marginTop: 26 }}>
           <button className="btn primary lg" onClick={demo}><Play size={16} />Play the guided demo</button>
           <Link to="/ops" className="btn lg">Explore on your own</Link>

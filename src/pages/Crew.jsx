@@ -7,7 +7,7 @@ import { EXTRA } from '../data/photos.js'
 import { CATEGORIES, districtName } from '../data/city.js'
 import { Photo, CatIcon, AgentMark, LEVEL } from '../components/ui.jsx'
 import { Link, navigate, usePath } from '../router.jsx'
-import { time, ago } from '../format.js'
+import { time, ago, day } from '../format.js'
 import { FIXNOTE } from './RequestDetail.jsx'
 
 const D = 864e5
@@ -33,17 +33,16 @@ export default function Crew({ sub, id }) {
 
   const left = (
     <>
-      <div className="eyebrow">Crew app · Public Works</div>
-      <h2>The crew closes the loop from the street</h2>
-      <p>When a department books a crew, the job lands here with the residents' photos, the exact spot and why it is a priority. The crew checks in on site, fixes it, and closes it with an after photo. Residents and staff see every step instantly.</p>
-      <div className="col" style={{ gap: 8, marginTop: 18 }}>
-        <span className="chip"><MapPin size={13} />GPS check-in tells residents a crew is there</span>
-        <span className="chip"><Camera size={13} />After photo goes straight to the people who reported it</span>
-        <span className="chip"><Users size={13} />Residents confirm the fix, or reopen it</span>
+      <h2>Crew app</h2>
+      <p>Close the loop from the street.</p>
+      <div className="feat3">
+        <div><span><ListChecks size={18} /></span><b>Today's jobs</b><small>Ranked by priority</small></div>
+        <div><span><MapPin size={18} /></span><b>Check in on site</b><small>Residents are told</small></div>
+        <div><span><Camera size={18} /></span><b>Close with a photo</b><small>Residents confirm</small></div>
       </div>
     </>
   )
-  const right = <LiveLink s={s} q={s.requests.find(x => x.id === id) || todo[0] || done[0]} />
+  const right = <LiveLink s={s} q={s.requests.find(x => x.id === id) || s.requests.find(x => x.id === 'REQ-2041' && x.crew === crew.id) || todo[0] || done[0]} />
   return <PhoneLayout role="crew" left={left} right={right} screenKey={sub + (id || '')} tabbar={<CrewTabs n={todo.length} />}>{screen}</PhoneLayout>
 }
 
@@ -80,7 +79,7 @@ function JobRow({ q, s, i, first }) {
         <div className="tiny muted" style={{ marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.address}</div>
         <div className="row tiny" style={{ gap: 8, marginTop: 5 }}>
           <span style={{ color: LV[p.level], fontWeight: 700 }}>{LEVEL[p.level]}</span>
-          {q.status === 'in_progress' ? <span style={{ color: '#C07A12', fontWeight: 700 }}>On site</span> : <span className="muted">{q.scheduledFor <= s.now + D * 0.6 ? 'Today' : 'Booked ' + time(q.scheduledFor)}</span>}
+          {q.status === 'in_progress' ? <span style={{ color: '#C07A12', fontWeight: 700 }}>On site</span> : <span className="muted">{!q.scheduledFor || q.scheduledFor <= s.now + D * 0.6 ? 'Today' : q.scheduledFor < s.now + D * 1.6 ? 'Tomorrow' : day(q.scheduledFor)}</span>}
         </div>
       </div>
       <ArrowRight size={16} color="#9AA0AA" />

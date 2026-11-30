@@ -71,7 +71,7 @@ const LM_ICON = { hospital: Cross, school: School, civic: Landmark, fire: Flame 
 
 export default function MapView({
   requests = [], selected, onSelect, snow, now, height = 460, theme: themeProp, home, legend = true,
-  labels = true, initial = 'city', compact = false, tags = true, interactive = true, onPick,
+  labels = true, total, initial = 'city', compact = false, tags = true, interactive = true, onPick,
 }) {
   const wrap = useRef(null), box = useRef(null), map = useRef(null)
   const markers = useRef(new Map()), extras = useRef([])
@@ -111,7 +111,7 @@ export default function MapView({
       maxBounds: [[CITY_BOUNDS[0][0] - 0.03, CITY_BOUNDS[0][1] - 0.02], [CITY_BOUNDS[1][0] + 0.03, CITY_BOUNDS[1][1] + 0.02]],
       fadeDuration: 0,
     })
-    map.current = m; (window.__maps ||= []).push(m)
+    map.current = m
     m.scrollZoom.setWheelZoomRate(1 / 300)
     m.on('load', () => { setReady(true); fitCity(false) })
     m.on('zoom', () => setZoom(m.getZoom()))
@@ -213,7 +213,7 @@ export default function MapView({
   return (
     <div ref={wrap} className={`mapview ${theme === 'light' ? 'light' : 'dark'} ${zc} ${full ? 'is-full' : ''} ${compact ? 'compact' : ''}`} style={{ height: full ? undefined : height }}>
       <div ref={box} className="mv-canvas" />
-      {!snow && !compact && <div className="mv-live"><i />Live · {openCount} open</div>}
+      {!snow && !compact && <div className="mv-live"><i />Live · {total ?? openCount} open{total > openCount ? ` · top ${openCount} shown` : ''}</div>}
       {interactive && (
         <div className="mv-ctrl">
           <div className="grp">

@@ -21,7 +21,7 @@ export default function Systems() {
   return (
     <Shell role="systems" groups={groups} agent={false}>
       <div className="page" style={{ maxWidth: 1400 }}>
-        <div className="pagehead"><div><div className="eyebrow"><Plug size={13} />Integrations</div><h1>PCC works on top of the city's existing systems</h1><p>Nothing is replaced. The agent reads from these systems, coordinates, and writes the result back where staff already work.</p></div></div>
+        <div className="pagehead"><div><h1>Connected systems</h1><p>Nothing is replaced. PCC reads and writes where staff already work.</p></div></div>
         <div className="card pad" style={{ marginBottom: 16 }}>
           <div className="row" style={{ gap: 0, justifyContent: 'space-between', alignItems: 'stretch' }}>
             {['Residents', 'PCC agent', 'City systems', 'Departments'].map((x, i) => (

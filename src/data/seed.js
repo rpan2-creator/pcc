@@ -156,6 +156,10 @@ export function makeSeed() {
     ['C-P1', 'parks', 'Forestry crew', 'L. Grant', 'assigned'], ['C-P2', 'parks', 'Parks maintenance', 'D. Moreau', 'available'],
     ['C-C1', 'code', 'Housing inspector', 'N. Farah', 'available'], ['C-C2', 'code', 'Building inspector', 'O. Lindgren', 'assigned'],
   ].map(([id, dept, name, lead, status, on]) => ({ id, dept, name, lead, status, on }))
+  // booked work belongs to a crew, so each crew's app has today's jobs
+  { const byDept = {}; crews.forEach(c => (byDept[c.dept] ||= []).push(c)); let k = 0
+    requests.filter(q => ['scheduled', 'in_progress'].includes(q.status) && !q.crew).sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
+      .forEach(q => { const cs = byDept[q.dept]; if (cs) q.crew = cs[k++ % cs.length].id }) }
 
   const plows = Array.from({ length: 8 }, (_, i) => ({ id: `P-0${i + 1}`, driver: ['G. Ruiz', 'F. Byrne', 'N. Petrov', 'O. Mensah', 'C. Holt', 'V. Sato', 'Y. Amari', 'W. Dunn'][i], status: 'ready' }))
 

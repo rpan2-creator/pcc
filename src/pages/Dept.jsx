@@ -53,7 +53,7 @@ function Queue({ s }) {
   return (
     <div className="page" style={{ maxWidth: 1480 }}>
       <div className="pagehead">
-        <div><div className="eyebrow"><KanbanSquare size={13} />Public Works · work queue</div><h1>Morning, Marcus</h1><p>Potholes, sidewalks and snow for Riverton. The AI already merged duplicates and ranked everything by risk, votes and wait time.</p></div>
+        <div><h1>Morning, Marcus</h1><p>Already merged and ranked by risk, votes and wait.</p></div>
         <div className="actions">
           <Link to="/crew" className="btn"><HardHat size={15} />Crew app</Link>
           <div className="seg">{[['all', 'All work'], ['road', 'Streets'], ['snow', 'Snow']].map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
@@ -121,7 +121,7 @@ function Crews({ s }) {
   const crews = s.crews.filter(c => c.dept === DEPT)
   return (
     <div className="page" style={{ maxWidth: 1300 }}>
-      <div className="pagehead"><div><div className="eyebrow"><Users size={13} />Crews & fleet</div><h1>Who is out, and on what</h1><p>Read live from the fleet tracker. The AI uses this to estimate repair times for residents and to plan snow routes.</p></div></div>
+      <div className="pagehead"><div><h1>Crews & fleet</h1><p>Live from the fleet tracker.</p></div></div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 14 }}>
         {crews.map((c, i) => {
           const job = s.requests.find(q => q.id === c.on)
@@ -160,7 +160,7 @@ function Crews({ s }) {
 function Winter({ s }) {
   if (!s.storm) return (
     <div className="page" style={{ maxWidth: 1100 }}>
-      <div className="pagehead"><div><div className="eyebrow"><Snowflake size={13} />Winter operations</div><h1>No snow emergency right now</h1><p>When snow reports start arriving, the AI merges them by street, builds a plow plan from the plows that actually work, and posts a time for every street.</p></div></div>
+      <div className="pagehead"><div><h1>No snow emergency right now</h1><p>The AI plans plow routes and posts a time for every street.</p></div></div>
       <div className="card" style={{ overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
         <Photo src={EXTRA.plow.src} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%', minHeight: 260 }} />
         <div style={{ padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
@@ -180,7 +180,7 @@ function Winter({ s }) {
   return (
     <div className="page" style={{ maxWidth: 1480 }}>
       <div className="pagehead">
-        <div><div className="eyebrow"><Snowflake size={13} />Winter operations · snow emergency</div><h1>Plow plan for {plan.plows} plows</h1><p>{snowReqs.reduce((a, q) => a + q.reports.length, 0)} resident reports merged into {snowReqs.length} streets. Every street's time is public on the resident map.</p></div>
+        <div><h1>Plow plan for {plan.plows} plows</h1><p>{snowReqs.reduce((a, q) => a + q.reports.length, 0)} reports merged into {snowReqs.length} streets.</p></div>
         <div className="actions">{!pending && working === 8 && <button className="btn" onClick={() => breakPlows(2)}><AlertTriangle size={15} />Simulate 2 plow breakdowns</button>}</div>
       </div>
       {pending && (

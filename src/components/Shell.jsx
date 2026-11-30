@@ -138,7 +138,8 @@ export function AgentPanel({ role, open = true, setOpen = () => {} }) {
   if (!open) return (
     <aside className="agentpanel closed">
       <button className="iconbtn" onClick={() => setOpen(true)} aria-label="Open AI activity"><PanelRightOpen size={17} /></button>
-      <div style={{ marginTop: 10 }}><AgentMark busy={!!running} /></div>
+      <button className="aprail" onClick={() => setOpen(true)} title="AI activity"><AgentMark busy={!!running} />{decisions > 0 && <i>{decisions}</i>}</button>
+      <span className="aprail-l">AI activity</span>
     </aside>
   )
   const list = feed.filter(f => tab === 'all' || (tab === 'comms' ? f.kind === 'notify' : ['merge', 'route', 'priority', 'plan', 'storm', 'nudge', 'escalate', 'proposal', 'review', 'reopen', 'resolve'].includes(f.kind)))
@@ -284,7 +285,7 @@ export function Guided() {
 }
 
 export default function Shell({ role, groups, children, agent = true }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem('pcc-ap') !== '0' } catch { return true } })
+  const [open, setOpen] = useState(() => { try { const v = localStorage.getItem('pcc-ap'); return v ? v !== '0' : innerWidth >= 1560 } catch { return true } })
   const set = v => { setOpen(v); try { localStorage.setItem('pcc-ap', v ? '1' : '0') } catch {} }
   return (
     <div className={`app ${agent ? (open ? '' : 'agent-closed') : 'noagent'}`}>
