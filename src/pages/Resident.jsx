@@ -166,7 +166,7 @@ function Home({ s }) {
         )}
         <div className="lsearch"><Search size={15} /><input placeholder="Search a street or problem" value={qq} onChange={e => setQ(e.target.value)} /></div>
         <div className="lcard" style={{ overflow: 'hidden', marginTop: 10, padding: 0 }}>
-          <MapView requests={near.slice(0, 40)} theme="light" height={300} compact legend={false} tags={false} now={s.now} onSelect={id => navigate(`/resident/issue/${id}`)} home={HOME} initial="home" />
+          <MapView requests={near.slice(0, 40)} theme="light" height={380} compact legend={false} tags={false} now={s.now} onSelect={id => navigate(`/resident/issue/${id}`)} home={HOME} initial="home" />
         </div>
         <div className="fchips">
           <button className={`fchip ${dom === 'all' ? 'on' : ''}`} onClick={() => setDom('all')}>All</button>

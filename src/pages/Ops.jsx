@@ -108,7 +108,7 @@ function Overview({ s }) {
         <Pipeline s={s} />
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.65fr) minmax(320px, 1fr)', alignItems: 'start' }}>
+      <div className="grid ov-grid">
         <div className="grid">
           <div className="card" style={{ overflow: 'hidden' }}>
             <div className="cardhead"><h3>Live city map</h3><span className="sub">{open.length} open · click a dot for details</span><span className="right"><Link to="/ops/map" className="btn sm ghost">Full map<ArrowRight size={13} /></Link></span></div>

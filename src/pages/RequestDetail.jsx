@@ -105,7 +105,7 @@ export default function RequestDetail({ id, role }) {
         </div>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.5fr) minmax(320px, 1fr)', alignItems: 'start' }}>
+      <div className="grid two-col" style={{ '--a': '1.5fr' }}>
         <div className="grid">
           <div className="card">
             <div className="cardhead"><h3>The loop so far</h3><span className="sub">resident, AI, city staff and crew in one timeline</span></div>

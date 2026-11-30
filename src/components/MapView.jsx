@@ -89,20 +89,25 @@ export default function MapView({
   const pickRef = useRef(setPick); pickRef.current = id => { setPick(id); onPick?.(id) }
   const tipRef = useRef(setTip); tipRef.current = setTip
 
+  // Small maps show the same view as the full-size map, just scaled down:
+  // every halving of the width is one zoom level less.
+  const ks = useRef(0)
   const fitCity = (animate = true) => {
     const m = map.current; if (!m) return
-    if (initial === 'home' && home) m.flyTo({ center: toLL(home.x, home.y), zoom: 15.7, pitch: tilt ? 50 : 0, bearing: tilt ? -18 : 0, duration: animate ? 900 : 0 })
-    else if (initial === 'focus' && requests[0]) m.flyTo({ center: toLL(requests[0].x, requests[0].y), zoom: compact ? 15.7 : 16.2, pitch: compact ? 30 : 45, bearing: -15, duration: animate ? 900 : 0 })
+    const k = ks.current
+    if (initial === 'home' && home) m.flyTo({ center: toLL(home.x, home.y), zoom: 15.7 + k, pitch: tilt ? 50 : 0, bearing: tilt ? -18 : 0, duration: animate ? 900 : 0 })
+    else if (initial === 'focus' && requests[0]) m.flyTo({ center: toLL(requests[0].x, requests[0].y), zoom: 16.2 + k, pitch: 45, bearing: -15, duration: animate ? 900 : 0 })
     else m.fitBounds(CITY_BOUNDS, { padding: compact ? 10 : 24, pitch: tilt ? 45 : 0, bearing: 0, duration: animate ? 900 : 0 })
   }
 
   // create map once per theme
   useEffect(() => {
     const P = PAL[theme === 'light' ? 'light' : 'dark']
+    ks.current = !compact ? 0 : Math.max(-2, Math.min(0, Math.log2((box.current.clientWidth || 1000) / 1000)))
     const m = new maplibregl.Map({
       container: box.current, style: buildStyle(P), attributionControl: false,
       bounds: CITY_BOUNDS, fitBoundsOptions: { padding: compact ? 10 : 24 },
-      minZoom: 12.4, maxZoom: 19, maxPitch: 65, dragRotate: interactive, interactive,
+      minZoom: 12.4 + ks.current, maxZoom: 19, maxPitch: 65, dragRotate: interactive, interactive,
       maxBounds: [[CITY_BOUNDS[0][0] - 0.03, CITY_BOUNDS[0][1] - 0.02], [CITY_BOUNDS[1][0] + 0.03, CITY_BOUNDS[1][1] + 0.02]],
       fadeDuration: 0,
     })
@@ -179,7 +184,7 @@ export default function MapView({
   useEffect(() => {
     const m = map.current; if (!m || !ready || !selected) return
     const q = requests.find(r => r.id === selected)
-    if (q && initial !== 'city') m.flyTo({ center: toLL(q.x, q.y), zoom: Math.max(m.getZoom(), 16), duration: 700 })
+    if (q && initial !== 'city') m.flyTo({ center: toLL(q.x, q.y), zoom: Math.max(m.getZoom(), 16 + ks.current), duration: 700 })
   }, [selected, ready])
 
   // fullscreen
@@ -197,11 +202,12 @@ export default function MapView({
   const toggleTilt = () => {
     const m = map.current; if (!m) return
     const on = !tilt; setTilt(on)
-    m.easeTo({ pitch: on ? 55 : 0, bearing: on ? -20 : 0, zoom: on ? Math.max(m.getZoom(), 15) : m.getZoom(), duration: 800 })
+    m.easeTo({ pitch: on ? 55 : 0, bearing: on ? -20 : 0, zoom: on ? Math.max(m.getZoom(), 15 + ks.current) : m.getZoom(), duration: 800 })
   }
   const card = ranked.find(x => x.q.id === pick)
   const tipQ = !card && tip && ranked.find(x => x.q.id === tip)
-  const zc = zoom < 13.5 ? 'z-far' : zoom < 15.5 ? 'z-mid' : zoom < 16.6 ? 'z-near' : 'z-close'
+  const ez = zoom - ks.current
+  const zc = ez < 13.5 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
   const openCount = ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).length
 
   return (

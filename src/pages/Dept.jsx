@@ -188,7 +188,7 @@ function Winter({ s }) {
           <AlertTriangle size={17} style={{ flex: 'none' }} /><span style={{ flex: 1 }}><b>{8 - working} plows are down.</b> The AI proposed a new plan for {working} plows. Drivers keep the current order until Dana Reyes approves it.</span><span className="btn sm">See the proposal <ArrowRight size={13} /></span>
         </Link>
       )}
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.3fr) minmax(360px, 1fr)', alignItems: 'start' }}>
+      <div className="grid two-col" style={{ '--a': '1.3fr' }}>
         <div className="card" style={{ overflow: 'hidden' }}>
           <div className="cardhead"><h3>Route map</h3><span className="sub">brighter = sooner</span></div>
           <div style={{ padding: 8 }}><MapView requests={snowReqs} snow={plan} now={s.now} height={560} tags={false} onSelect={id => navigate(`/dept/request/${id}`)} /></div>
