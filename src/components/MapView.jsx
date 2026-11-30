@@ -53,11 +53,11 @@ function buildStyle(P) {
       { id: 'route-glow', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(46), 'line-opacity': 0.22, 'line-blur': 6 }, layout: { 'line-cap': 'round' } },
       { id: 'route', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(10), 'line-dasharray': [2, 1.2] }, layout: { 'line-cap': 'round' } },
       {
-        id: 'buildings', type: 'fill-extrusion', source: 'buildings', minzoom: 13,
+        id: 'buildings', type: 'fill-extrusion', source: 'buildings', minzoom: 11.5,
         paint: {
           'fill-extrusion-color': ['interpolate', ['linear'], ['+', ['get', 'h'], ['*', ['get', 't'], 14]], 0, P.b0, 40, P.b1, 140, P.b2],
-          'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.2, ['*', ['get', 'h'], 1]],
-          'fill-extrusion-opacity': 0.92,
+          'fill-extrusion-height': ['get', 'h'],
+          'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 11.8, 0, 12.8, 0.92],
         },
       },
     ],
@@ -111,7 +111,7 @@ export default function MapView({
       maxBounds: [[CITY_BOUNDS[0][0] - 0.03, CITY_BOUNDS[0][1] - 0.02], [CITY_BOUNDS[1][0] + 0.03, CITY_BOUNDS[1][1] + 0.02]],
       fadeDuration: 0,
     })
-    map.current = m
+    map.current = m; (window.__maps ||= []).push(m)
     m.scrollZoom.setWheelZoomRate(1 / 300)
     m.on('load', () => { setReady(true); fitCity(false) })
     m.on('zoom', () => setZoom(m.getZoom()))
@@ -166,7 +166,7 @@ export default function MapView({
       }
       const el = mk.getElement()
       el.dataset.id = q.id
-      el.className = cls
+      el.className = `maplibregl-marker ${cls}`
       el.setAttribute('aria-label', `${CATEGORIES[q.category].label}, ${q.address}`)
       const html = `<span class="halo"></span><span class="core">${iconSvg(q.category)}</span>${n > 2 ? `<span class="n">${n}</span>` : ''}${topIds.has(q.id) ? `<span class="tag">${CATEGORIES[q.category].label} · ${n}</span>` : ''}`
       if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html }

@@ -297,21 +297,33 @@ export default function Shell({ role, groups, children, agent = true }) {
 }
 
 // Resident and crew apps: one phone, sized to the window, with optional side panels.
+// The phone is designed at real iPhone size (390 × 844 screen) and scaled as one piece,
+// so it always looks like a real phone, never squashed.
+function usePhoneScale() {
+  const [sc, setSc] = useState(1)
+  useEffect(() => {
+    const f = () => setSc(Math.min(1, Math.max(0.5, (window.innerHeight - 60 - 36) / 866)))
+    f(); addEventListener('resize', f); return () => removeEventListener('resize', f)
+  }, [])
+  return sc
+}
+
 export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) {
+  const sc = usePhoneScale()
   return (
     <div className="app noagent phoneonly" style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
       <TopBar role={role} />
       <div className="resbg">
         <div className="resgrid">
           <aside className="resside">{left}</aside>
-          <div className="phone">
+          <div className="phone-fit" style={{ '--s': sc }}><div className="phone">
             <div className="notch" />
             <div className="screen">
               <div className="sbar"><span>9:41</span><span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor" /><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor" /><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor" /><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" /></svg><svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor" /><rect x="21.5" y="3.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4" /></svg></span></div>
               <div className="scroll" key={screenKey}>{children}</div>
               {tabbar}
             </div>
-          </div>
+          </div></div>
           <aside className="resside">{right}</aside>
         </div>
       </div>
