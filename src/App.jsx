@@ -6,6 +6,7 @@ import Resident from './pages/Resident.jsx'
 import Council from './pages/Council.jsx'
 import Systems from './pages/Systems.jsx'
 import Credits from './pages/Credits.jsx'
+import Crew from './pages/Crew.jsx'
 import { Toasts, DemoControls, Guided } from './components/Shell.jsx'
 
 import { useEffect } from 'react'
@@ -36,6 +37,8 @@ export default function App() {
   else if (area === 'council') page = <Council sub={sub} id={id} />
   else if (area === 'systems') page = <Systems />
   else if (area === 'credits') page = <Credits />
+  else if (area === 'crew') page = <Crew sub={sub} id={id} />
   else page = <Landing />
   return <><Backdrop />{page}<Toasts /><Guided /><DemoControls /></>
 }
+

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
-import { Radar, ListChecks, Inbox, HeartPulse, SlidersHorizontal, History, ArrowRight, Check, X, Info, ShieldAlert, Undo2, Sparkles, ArrowUp, ArrowDown, Minus, CheckCircle2, Search, Lightbulb, AlertTriangle, Clock, Gauge, Bot, Users } from 'lucide-react'
+import { Radar, ListChecks, Inbox, HeartPulse, SlidersHorizontal, History, ArrowRight, Check, X, Info, ShieldAlert, Undo2, Sparkles, ArrowUp, ArrowDown, Minus, CheckCircle2, Search, Lightbulb, AlertTriangle, Clock, Gauge, Bot, Users, Map as MapIcon, Smartphone, Wrench, BadgeCheck, Hourglass, Building2 } from 'lucide-react'
 import Shell from '../components/Shell.jsx'
-import CityMap from '../components/CityMap.jsx'
+import MapView from '../components/MapView.jsx'
 import { useStore, priorityOf, etaOf, isOpen, decideReview, decideProposal, setWeight, commitWeights, setRule, undo, FACTOR_LABEL, healthOf } from '../store.js'
 import { CATEGORIES, DEPARTMENTS, DISTRICTS, DOMAINS, districtName } from '../data/city.js'
 import { Priority, Status, Cat, Conf, WhyModal, AgentMark, FeedIcon, Num, HealthRing, healthColor, CatIcon, Photo } from '../components/ui.jsx'
@@ -11,18 +11,21 @@ import RequestDetail from './RequestDetail.jsx'
 import Health from './Health.jsx'
 
 const D = 864e5
+export const decisionCount = s => s.requests.filter(q => q.status === 'review' || (q.flags.includes('escalated') && isOpen(q))).length + s.proposals.filter(p => p.status === 'pending').length
 export function opsGroups(s) {
-  const decisions = s.requests.filter(q => q.status === 'review' || (q.flags.includes('escalated') && isOpen(q))).length + s.proposals.filter(p => p.status === 'pending').length
   return [
-    { label: 'Operations', items: [
-      { to: '/ops', label: 'Command center', icon: Radar, exact: true },
-      { to: '/ops/decisions', label: 'Decisions', icon: Inbox, count: decisions },
+    { label: 'Today', items: [
+      { to: '/ops', label: 'Overview', icon: Radar, exact: true },
+      { to: '/ops/decisions', label: 'Needs your decision', icon: Inbox, count: decisionCount(s) },
+      { to: '/ops/map', label: 'Live map', icon: MapIcon },
       { to: '/ops/requests', label: 'All requests', icon: ListChecks },
     ] },
     { label: 'City', items: [
       { to: '/ops/health', label: 'City health', icon: HeartPulse },
-      { to: '/ops/settings', label: 'Priority settings', icon: SlidersHorizontal },
-      { to: '/ops/history', label: 'Activity history', icon: History },
+    ] },
+    { label: 'Oversight', items: [
+      { to: '/ops/settings', label: 'Priority rules', icon: SlidersHorizontal },
+      { to: '/ops/history', label: 'Activity log & undo', icon: History },
     ] },
   ]
 }
@@ -31,12 +34,13 @@ export default function Ops({ sub, id }) {
   const s = useStore()
   let page
   if (sub === 'decisions') page = <Decisions s={s} />
+  else if (sub === 'map') page = <LiveMap s={s} base="/ops/requests/" />
   else if (sub === 'requests' && id) page = <RequestDetail id={id} role="ops" />
   else if (sub === 'requests') page = <Requests s={s} />
   else if (sub === 'health') page = <Health s={s} />
   else if (sub === 'settings') page = <Settings s={s} />
   else if (sub === 'history') page = <HistoryPage s={s} />
-  else page = <Command s={s} />
+  else page = <Overview s={s} />
   return <Shell role="ops" groups={opsGroups(s)}>{page}</Shell>
 }
 
@@ -52,12 +56,40 @@ export function liveKpis(s) {
   return { open: open.length, today, overdue, median, autoPct: Math.round((auto / (auto + human)) * 100), hours: Math.round(auto * 0.18 + s.stats.notified * 0.05) }
 }
 
-function Command({ s }) {
+// The request lifecycle as a row of counts. Each stage says who owns it.
+export function pipelineOf(s) {
+  const by = st => s.requests.filter(q => st.includes(q.status)).length
+  const week = s.requests.filter(q => q.status === 'closed' && q.closedAt && s.now - q.closedAt < 7 * D).length
+  return [
+    { key: 'review', label: 'Needs a decision', who: 'Operations', icon: Inbox, n: by(['review']), warn: true },
+    { key: 'new', label: 'With departments', who: 'Department to accept', icon: Building2, n: by(['new']) },
+    { key: 'sched', label: 'Booked', who: 'Crew and date set', icon: Clock, n: by(['accepted', 'scheduled']) },
+    { key: 'in_progress', label: 'Crew on site', who: 'Field crew', icon: Wrench, n: by(['in_progress']) },
+    { key: 'resolved', label: 'Awaiting resident', who: 'Resident confirms', icon: Smartphone, n: by(['resolved']) },
+    { key: 'closed', label: 'Closed this week', who: 'Fixed and confirmed', icon: BadgeCheck, n: week },
+  ]
+}
+export function Pipeline({ s, base = '/ops/requests' }) {
+  const st = pipelineOf(s)
+  return (
+    <div className="pipe">
+      {st.map((x, i) => (
+        <Link key={x.key} to={`${base}?s=${x.key}`} className={`pipe-st ${x.warn && x.n ? 'warn' : ''}`}>
+          <span className="pi"><x.icon size={15} /></span>
+          <b className="mono"><Num value={x.n} /></b>
+          <span className="l">{x.label}</span>
+          <span className="w">{x.who}</span>
+          {i < st.length - 1 && <i className="ar" />}
+        </Link>
+      ))}
+    </div>
+  )
+}
+
+function Overview({ s }) {
   const k = liveKpis(s)
   const h = healthOf(s)
-  const [dom, setDom] = useState('all')
   const open = s.requests.filter(isOpen)
-  const shown = open.filter(q => dom === 'all' || CATEGORIES[q.category].domain === dom)
   const review = s.requests.filter(q => q.status === 'review')
   const esc = open.filter(q => q.flags.includes('escalated'))
   const props = s.proposals.filter(p => p.status === 'pending')
@@ -65,54 +97,95 @@ function Command({ s }) {
   const [why, setWhy] = useState(null)
   const nDec = review.length + esc.length + props.length
   return (
-    <div className="page" style={{ maxWidth: 1400 }}>
+    <div className="page wide">
       <div className="pagehead">
-        <div><div className="eyebrow"><Radar size={13} />Command center</div><h1>Good morning, Dana</h1><p>Everything residents reported across Riverton, sorted and routed by the AI. You only need to look at what it could not decide.</p></div>
-        <div className="actions"><Link to="/ops/decisions" className="btn primary">{nDec} decision{nDec === 1 ? '' : 's'} for you <ArrowRight size={15} /></Link></div>
+        <div><div className="eyebrow"><Radar size={13} />Overview · {DISTRICTS.length} districts · {Object.keys(DEPARTMENTS).length} departments</div><h1>Good morning, Dana</h1><p>Every report in Riverton flows through here. The AI sorts and routes it; you only step in where it is unsure, where work is late, or where a plan needs approval.</p></div>
+        <div className="actions"><Link to="/ops/map" className="btn"><MapIcon size={15} />Open live map</Link><Link to="/ops/decisions" className="btn primary go">{nDec} decision{nDec === 1 ? '' : 's'} for you<ArrowRight size={15} /></Link></div>
       </div>
-      <div className="kpis">
-        <Kpi icon={ListChecks} l="Open requests" v={k.open} d={`${k.today} new reports today`} />
-        <Kpi icon={Clock} l="Past their target" v={k.overdue} d={k.overdue ? 'AI sends reminders first' : 'Everything on time'} tone={k.overdue ? 'bad' : 'good'} />
-        <Kpi icon={Gauge} l="Median days to fix" v={k.median} dec={1} d="down from 4.6 before PCC" tone="good" />
-        <Kpi icon={Bot} l="Handled by AI alone" v={k.autoPct} suffix="%" d={`${s.stats.merged} duplicates merged`} agent />
-        <Kpi icon={Users} l="Staff hours saved" v={k.hours} d="sorting, routing, replying" agent />
+
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div className="cardhead"><h3>Where every request is right now</h3><span className="sub">click a stage to see the requests in it</span></div>
+        <Pipeline s={s} />
       </div>
-      <div className="card" style={{ overflow: 'hidden', marginBottom: 14 }}>
-          <div className="cardhead"><h3>Live city map</h3><span className="sub"><Num value={shown.length} /> open</span></div>
-          <div className="row" style={{ gap: 6, padding: '10px 14px 0', overflowX: 'auto', scrollbarWidth: 'none' }}>
-            {[['all', 'All', null]].concat(Object.entries(DOMAINS).map(([k, d]) => [k, d.label, d.color])).map(([k2, l, c]) => (
-              <button key={k2} className="chip" style={{ border: 0, cursor: 'pointer', whiteSpace: 'nowrap', flex: 'none', ...(dom === k2 ? { background: 'var(--tx)', color: 'var(--bg)' } : null) }} onClick={() => setDom(k2)}>{l}</button>
-            ))}
+
+      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.65fr) minmax(320px, 1fr)', alignItems: 'start' }}>
+        <div className="grid">
+          <div className="card" style={{ overflow: 'hidden' }}>
+            <div className="cardhead"><h3>Live city map</h3><span className="sub">{open.length} open · click a dot for details</span><span className="right"><Link to="/ops/map" className="btn sm ghost">Full map<ArrowRight size={13} /></Link></span></div>
+            <div style={{ padding: 8 }}><MapView requests={open} onSelect={id => navigate(`/ops/requests/${id}`)} now={s.now} height={470} /></div>
           </div>
-          <div style={{ padding: 10 }}><CityMap requests={shown} onSelect={id => navigate(`/ops/requests/${id}`)} now={s.now} height={460} /></div>
+          <div className="card">
+            <div className="cardhead"><h3>Most urgent right now</h3><span className="sub">ranked by the AI with your priority rules</span><span className="right"><Link to="/ops/requests" className="btn sm">All requests</Link></span></div>
+            <RequestTable rows={top} s={s} onWhy={setWhy} />
+          </div>
         </div>
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(260px, .9fr) minmax(0, 1.1fr) minmax(0, 1.1fr)', alignItems: 'start' }}>
-          <Link to="/ops/health" className="card spot lift" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'stretch' }}>
-            <div style={{ display: 'grid', placeItems: 'center' }}><HealthRing value={h.index} size={140} stroke={11} label="City health" /></div>
+        <div className="grid">
+          <div className={`card ${nDec ? 'hl' : ''}`}>
+            <div className="cardhead"><Inbox size={15} /><h3>Needs your decision</h3><span className="right">{nDec > 0 && <span className="count">{nDec}</span>}</span></div>
+            {props.map(p => <DecisionRow key={p.id} icon={<Lightbulb size={14} />} title={p.title} sub="Plan to approve · changes residents' times" to="/ops/decisions" warn />)}
+            {esc.map(q => <DecisionRow key={q.id} icon={<ShieldAlert size={14} />} title={`${CATEGORIES[q.category].label} at ${q.address} is late`} sub={`${DEPARTMENTS[q.dept].short} did not act after a reminder`} to={`/ops/requests/${q.id}`} warn />)}
+            {review.map(q => <DecisionRow key={q.id} icon={<Sparkles size={14} />} title={q.reviewNote} sub={`${q.id} · AI ${Math.round(q.confidence * 100)}% sure, below your ${s.rules.threshold}% bar`} to="/ops/decisions" />)}
+            {!nDec && <div className="empty small"><CheckCircle2 size={22} color="var(--green)" /><div style={{ marginTop: 8 }}>Nothing waiting. The AI is handling the rest.</div></div>}
+          </div>
+          <div className="kpis" style={{ gridTemplateColumns: '1fr 1fr', margin: 0 }}>
+            <Kpi icon={Clock} l="Past target" v={k.overdue} d={k.overdue ? 'AI reminds first' : 'All on time'} tone={k.overdue ? 'bad' : 'good'} />
+            <Kpi icon={Gauge} l="Median days to fix" v={k.median} dec={1} d="4.6 before PCC" tone="good" />
+            <Kpi icon={Bot} l="Sorted by AI alone" v={k.autoPct} suffix="%" d={`${s.stats.merged} duplicates merged`} agent />
+            <Kpi icon={Users} l="Staff hours saved" v={k.hours} d="this month" agent />
+          </div>
+          <Link to="/ops/health" className="card spot lift" style={{ padding: 18, display: 'flex', gap: 16, alignItems: 'center' }}>
+            <HealthRing value={h.index} size={104} stroke={9} label="City health" />
             <div style={{ flex: 1, minWidth: 0 }}>
-              {h.domains.slice().sort((a, b) => a.score - b.score).slice(0, 4).map(d => (
+              {h.domains.slice().sort((a, b) => a.score - b.score).slice(0, 3).map(d => (
                 <div key={d.key} style={{ marginBottom: 9 }}>
                   <div className="row tiny" style={{ marginBottom: 4 }}><span className="dim" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span><b className="mono">{d.score}</b></div>
                   <div className="hbar"><i style={{ width: `${d.score}%`, background: healthColor(d.score) }} /></div>
                 </div>
               ))}
-              <span className="tiny link">Lowest 4 areas · see all <ArrowRight size={11} style={{ verticalAlign: -1 }} /></span>
+              <span className="tiny dim">Weakest areas · see all <ArrowRight size={11} style={{ verticalAlign: -1 }} /></span>
             </div>
           </Link>
-          <div className="card">
-            <div className="cardhead"><Inbox size={15} /><h3>Waiting for you</h3><span className="right"><Link to="/ops/decisions" className="tiny link">Open all</Link></span></div>
-            {props.map(p => <DecisionRow key={p.id} icon={<Lightbulb size={14} />} title={p.title} sub="Plan to approve · changes many residents' times" to="/ops/decisions" warn />)}
-            {esc.map(q => <DecisionRow key={q.id} icon={<ShieldAlert size={14} />} title={`${CATEGORIES[q.category].label} at ${q.address} is late`} sub={`${DEPARTMENTS[q.dept].short} did not act after a reminder`} to={`/ops/requests/${q.id}`} warn />)}
-            {review.map(q => <DecisionRow key={q.id} icon={<Sparkles size={14} />} title={q.reviewNote} sub={`${q.id} · AI confidence ${Math.round(q.confidence * 100)}%`} to="/ops/decisions" />)}
-            {!nDec && <div className="empty small"><CheckCircle2 size={22} color="var(--green)" /><div style={{ marginTop: 8 }}>Nothing waiting. The AI is handling the rest.</div></div>}
-          </div>
-        <DeptLoad s={s} />
-      </div>
-      <div className="card" style={{ marginTop: 14 }}>
-        <div className="cardhead"><h3>Most urgent right now</h3><span className="sub">ranked by the AI using your priority settings</span><span className="right"><Link to="/ops/requests" className="btn sm">All requests</Link></span></div>
-        <RequestTable rows={top} s={s} onWhy={setWhy} />
+          <DeptLoad s={s} />
+        </div>
       </div>
       {why && <WhyModal q={why.q} p={why.p} onClose={() => setWhy(null)} />}
+    </div>
+  )
+}
+
+// Full-height map with a list of what is in view (Citizen-style).
+export function LiveMap({ s, base, dept }) {
+  const [dom, setDom] = useState('all')
+  const [lvl, setLvl] = useState('all')
+  const [sel, setSel] = useState(null)
+  const open = s.requests.filter(q => isOpen(q) && (!dept || q.dept === dept))
+  const shown = open.filter(q => dom === 'all' || CATEGORIES[q.category].domain === dom).map(q => ({ q, p: priorityOf(q, s) }))
+    .filter(x => lvl === 'all' || x.p.level === lvl).sort((a, b) => b.p.score - a.p.score)
+  return (
+    <div className="mapscreen">
+      <div className="ms-list card">
+        <div style={{ padding: '16px 16px 10px' }}>
+          <div className="eyebrow"><MapIcon size={13} />Live map{dept ? ` · ${DEPARTMENTS[dept].name}` : ''}</div>
+          <h2 style={{ fontSize: 20, fontWeight: 780, letterSpacing: '-.02em' }}>{shown.length} open problems</h2>
+          <div className="seg" style={{ marginTop: 12 }}>{[['all', 'All'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']].map(([k, l]) => <button key={k} className={lvl === k ? 'on' : ''} onClick={() => setLvl(k)}>{l}</button>)}</div>
+          <div className="chips scroll" style={{ marginTop: 10 }}>
+            <button className={`chip ${dom === 'all' ? 'on' : ''}`} onClick={() => setDom('all')}>All types</button>
+            {Object.entries(DOMAINS).filter(([k]) => !dept || open.some(q => CATEGORIES[q.category].domain === k)).map(([k, d]) => <button key={k} className={`chip ${dom === k ? 'on' : ''}`} onClick={() => setDom(k)}>{d.label}</button>)}
+          </div>
+        </div>
+        <div className="ms-items">
+          {shown.slice(0, 80).map(({ q, p }, i) => (
+            <button key={q.id} className={`ms-it ${sel === q.id ? 'on' : ''}`} style={{ animationDelay: `${Math.min(i, 14) * 25}ms` }} onMouseEnter={() => setSel(q.id)} onClick={() => navigate(base + q.id)}>
+              <CatIcon c={q.category} size={34} />
+              <span className="bd"><b>{CATEGORIES[q.category].label}</b><span>{q.address} · {districtName(q.district)}</span><span><Status s={q.status} /></span></span>
+              <span className="rt"><i className={`lvl lv-${p.level}`} /><span className="mono">{q.reports.length}<small> rep.</small></span><span className="tiny muted">{ago(q.createdAt, s.now)}</span></span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ms-map">
+        <MapView requests={shown.map(x => x.q)} selected={sel} onSelect={id => navigate(base + id)} now={s.now} height="100%" />
+      </div>
     </div>
   )
 }
@@ -127,13 +200,12 @@ function DeptLoad({ s }) {
   const max = Math.max(...rows.map(r => r.open))
   return (
     <div className="card">
-      <div className="cardhead"><h3>Workload by department</h3><span className="sub">open requests · crews free</span></div>
+      <div className="cardhead"><h3>Workload by department</h3><span className="sub">open · crews free</span></div>
       <div style={{ padding: '6px 18px 14px' }}>
         {rows.map(r => (
-          <div key={r.k} style={{ padding: '8px 0' }}>
-            <div className="row small" style={{ marginBottom: 6, gap: 8 }}><b style={{ flex: 1, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.d.name}</b><span className="mono" style={{ fontWeight: 700 }}>{r.open}</span></div>
-            <div className="hbar"><i style={{ width: `${(r.open / max) * 100}%`, background: r.late ? 'var(--amber)' : 'var(--mint)' }} /></div>
-            <div className="tiny muted" style={{ marginTop: 5 }}>{r.late > 0 ? <span style={{ color: 'var(--red)' }}>{r.late} late · </span> : null}{r.free} of {r.crews} crews free</div>
+          <div key={r.k} style={{ padding: '7px 0' }}>
+            <div className="row small" style={{ marginBottom: 6, gap: 8 }}><b style={{ flex: 1, fontWeight: 600 }}>{r.d.name}</b>{r.late > 0 && <span className="pill bad" style={{ height: 20 }}>{r.late} late</span>}<span className="mono" style={{ fontWeight: 750, width: 28, textAlign: 'right' }}>{r.open}</span><span className="tiny muted" style={{ width: 52, textAlign: 'right' }}>{r.free}/{r.crews} free</span></div>
+            <div className="hbar"><i style={{ width: `${(r.open / max) * 100}%`, background: r.late ? 'var(--amber)' : 'var(--tx)' }} /></div>
           </div>
         ))}
       </div>
@@ -153,10 +225,10 @@ function Kpi({ icon: I, l, v, d, tone, agent, dec = 0, suffix = '' }) {
 
 function DecisionRow({ icon, title, sub, to, warn }) {
   return (
-    <Link to={to} className="row" style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', gap: 12, alignItems: 'flex-start', transition: 'background .15s' }} onMouseEnter={e => e.currentTarget.style.background = 'rgba(var(--ink), .03)'} onMouseLeave={e => e.currentTarget.style.background = ''}>
-      <span className="agentmark sm" style={warn ? { background: 'var(--amber)', boxShadow: 'none' } : null}>{icon}</span>
-      <span style={{ flex: 1 }}><b className="small" style={{ fontWeight: 600, display: 'block', lineHeight: 1.4 }}>{title}</b><span className="tiny muted">{sub}</span></span>
-      <ArrowRight size={14} style={{ color: 'var(--tx3)', marginTop: 3 }} />
+    <Link to={to} className="drow">
+      <span className={`dic ${warn ? 'warn' : ''}`}>{icon}</span>
+      <span style={{ flex: 1, minWidth: 0 }}><b>{title}</b><span>{sub}</span></span>
+      <ArrowRight size={14} className="go" />
     </Link>
   )
 }
@@ -303,27 +375,29 @@ function ProposalCard({ p, s }) {
   )
 }
 
+const STATUS_FILTER = { open: q => isOpen(q), review: q => q.status === 'review', new: q => q.status === 'new', sched: q => ['accepted', 'scheduled'].includes(q.status), in_progress: q => q.status === 'in_progress', resolved: q => q.status === 'resolved', closed: q => q.status === 'closed', all: () => true }
 function Requests({ s }) {
-  const [f, setF] = useState({ status: 'open', dept: 'all', domain: 'all', q: '' })
+  const init = new URLSearchParams(location.search).get('s')
+  const [f, setF] = useState({ status: STATUS_FILTER[init] ? init : 'open', dept: 'all', domain: 'all', q: '' })
   const [why, setWhy] = useState(null)
   const rows = s.requests.filter(q => q.status !== 'merged')
-    .filter(q => f.status === 'all' ? true : f.status === 'open' ? isOpen(q) : f.status === 'done' ? ['resolved', 'closed'].includes(q.status) : q.status === f.status)
+    .filter(STATUS_FILTER[f.status])
     .filter(q => f.dept === 'all' || q.dept === f.dept)
     .filter(q => f.domain === 'all' || CATEGORIES[q.category].domain === f.domain)
     .filter(q => !f.q || (q.id + q.address + CATEGORIES[q.category].label).toLowerCase().includes(f.q.toLowerCase()))
     .map(q => ({ q, p: priorityOf(q, s) })).sort((a, b) => b.p.score - a.p.score)
   const set = (k, v) => setF(x => ({ ...x, [k]: v }))
   return (
-    <div className="page" style={{ maxWidth: 1400 }}>
+    <div className="page wide">
       <div className="pagehead"><div><div className="eyebrow"><ListChecks size={13} />All requests</div><h1>Every problem residents reported</h1><p><Num value={rows.length} /> shown, most urgent first.</p></div></div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
-        <button className={`chip`} style={{ border: 0, cursor: 'pointer', ...(f.domain === 'all' ? { background: 'var(--tx)', color: 'var(--bg)' } : null) }} onClick={() => set('domain', 'all')}>All types</button>
-        {Object.entries(DOMAINS).map(([k, d]) => <button key={k} className="chip" style={{ border: 0, cursor: 'pointer', ...(f.domain === k ? { background: 'var(--tx)', color: 'var(--bg)' } : null) }} onClick={() => set('domain', k)}>{d.label}</button>)}
+        <button className={`chip ${f.domain === 'all' ? 'on' : ''}`} onClick={() => set('domain', 'all')}>All types</button>
+        {Object.entries(DOMAINS).map(([k, d]) => <button key={k} className={`chip ${f.domain === k ? 'on' : ''}`} onClick={() => set('domain', k)}>{d.label}</button>)}
       </div>
       <div className="card">
         <div className="cardhead" style={{ gap: 8, flexWrap: 'wrap' }}>
           <div className="row input" style={{ height: 34, padding: '0 10px', width: 260 }}><Search size={14} className="muted" /><input style={{ border: 0, background: 'transparent', outline: 'none', flex: 1 }} placeholder="Search ID, street or type" value={f.q} onChange={e => set('q', e.target.value)} /></div>
-          <div className="seg">{[['open', 'Open'], ['review', 'Needs a decision'], ['new', 'Waiting for dept.'], ['scheduled', 'Scheduled'], ['done', 'Fixed'], ['all', 'All']].map(([k, l]) => <button key={k} className={f.status === k ? 'on' : ''} onClick={() => set('status', k)}>{l}</button>)}</div>
+          <div className="seg">{[['open', 'All open'], ['review', 'Needs a decision'], ['new', 'With departments'], ['sched', 'Booked'], ['in_progress', 'Crew on site'], ['resolved', 'Awaiting resident'], ['closed', 'Closed'], ['all', 'Everything']].map(([k, l]) => <button key={k} className={f.status === k ? 'on' : ''} onClick={() => set('status', k)}>{l}</button>)}</div>
           <select className="select" style={{ padding: '6px 8px', fontSize: 12.5 }} value={f.dept} onChange={e => set('dept', e.target.value)}><option value="all">All departments</option>{Object.entries(DEPARTMENTS).map(([k, d]) => <option key={k} value={k}>{d.name}</option>)}</select>
         </div>
         <RequestTable rows={rows.slice(0, 120)} s={s} onWhy={setWhy} />
@@ -343,7 +417,7 @@ function Settings({ s }) {
   const totalW = Object.values(w).reduce((a, b) => a + b, 0) || 1
   const HELP = { safety: 'How dangerous it is, plus schools and hospitals nearby', community: 'Votes and number of reports from residents', age: 'Time open compared with the target for that type', resources: 'Whether the department has crews free', equity: 'Boost for districts that waited longer than the city median' }
   return (
-    <div className="page" style={{ maxWidth: 1400 }}>
+    <div className="page wide">
       <div className="pagehead"><div><div className="eyebrow"><SlidersHorizontal size={13} />Priority settings</div><h1>Decide how the AI ranks work</h1><p>Move a slider and watch the queue re-rank live. Nothing changes for departments until you apply it.</p></div>
         <div className="actions"><button className="btn" onClick={() => { Object.entries({ safety: 35, community: 15, age: 20, resources: 15, equity: 15 }).forEach(([k, v]) => setWeight(k, v)); setDirty(true) }}>Restore defaults</button><button className="btn primary" disabled={!dirty} onClick={() => { commitWeights(base.current.slice(0, 5)); base.current = ranked.map(x => x.q.id); setDirty(false) }}>Apply to the city</button></div>
       </div>
@@ -402,7 +476,7 @@ function HistoryPage({ s }) {
   const [who, setWho] = useState('all')
   const rows = s.audit.filter(a => who === 'all' || (who === 'agent' ? a.actor === 'agent' : a.actor !== 'agent'))
   return (
-    <div className="page" style={{ maxWidth: 1400 }}>
+    <div className="page wide">
       <div className="pagehead"><div><div className="eyebrow"><History size={13} />Activity history</div><h1>Everything that happened, and why</h1><p>Every action by the AI or a person is kept with its reason and the state before it, so it can be checked or undone.</p></div>
         <div className="actions"><div className="seg">{[['all', 'Everyone'], ['agent', 'AI only'], ['people', 'People only']].map(([k, l]) => <button key={k} className={who === k ? 'on' : ''} onClick={() => setWho(k)}>{l}</button>)}</div></div>
       </div>

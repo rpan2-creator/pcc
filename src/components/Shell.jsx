@@ -8,25 +8,28 @@ import { GUIDE } from '../guide.js'
 import { useTheme, toggleTheme } from '../theme.js'
 import { Sun, Moon } from 'lucide-react'
 
+// The mark: a location pin (a report about a place) inside an orbit (the coordinator
+// that keeps it moving until it is fixed).
 export function Logo({ size = 30 }) {
   return (
     <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <defs>
-        <linearGradient id="lgTile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".45" stopColor="#E3E6EA" /><stop offset=".7" stopColor="#B4BAC2" /><stop offset="1" stopColor="#EEF0F3" /></linearGradient>
-        <linearGradient id="lgEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".5" stopColor="#FFFFFF" stopOpacity=".2" /><stop offset="1" stopColor="#FFFFFF" stopOpacity=".9" /></linearGradient>
+        <linearGradient id="lgT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#30333B" /><stop offset="1" stopColor="#0E0F13" /></linearGradient>
+        <linearGradient id="lgE" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8EC5FF" /><stop offset=".3" stopColor="#B79CFF" /><stop offset=".55" stopColor="#FF9DCB" /><stop offset=".8" stopColor="#FFCF8A" /><stop offset="1" stopColor="#9BF0CF" /></linearGradient>
+        <linearGradient id="lgP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#D9DCE3" /></linearGradient>
       </defs>
-      <rect x=".5" y=".5" width="31" height="31" rx="10" fill="url(#lgTile)" stroke="url(#lgEdge)" />
-      <path d="M5 8.5 C 10 3.5, 22 3.5, 27 8.5" fill="none" stroke="#fff" strokeOpacity=".95" strokeWidth="1.3" strokeLinecap="round" />
-      <g fill="none" stroke="#15171C" strokeWidth="1.7">
-        <circle cx="16" cy="12.6" r="5.8" /><circle cx="12.3" cy="18.9" r="5.8" /><circle cx="19.7" cy="18.9" r="5.8" />
-      </g>
-      <circle cx="16" cy="16.8" r="2.3" fill="#15171C" />
+      <rect x=".75" y=".75" width="30.5" height="30.5" rx="9.5" fill="url(#lgT)" stroke="url(#lgE)" strokeWidth="1.5" />
+      <ellipse cx="16" cy="20.6" rx="10.2" ry="3.3" fill="none" stroke="url(#lgE)" strokeWidth="1.3" opacity=".9" />
+      <path d="M16 5.6C11.7 5.6 8.6 8.8 8.6 12.9 8.6 18.2 16 25.2 16 25.2S23.4 18.2 23.4 12.9C23.4 8.8 20.3 5.6 16 5.6Z" fill="url(#lgP)" />
+      <circle cx="16" cy="12.9" r="3.1" fill="url(#lgE)" />
+      <path d="M8.3 21.6C10.6 22.9 13.2 23.6 16 23.6S21.4 22.9 23.7 21.6" fill="none" stroke="url(#lgE)" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   )
 }
 
 export function PortalSwitch({ role }) {
   const staff = role !== 'resident'
+  const path = usePath()
   const ref = useRef(), [knob, setKnob] = useState(null)
   useLayoutEffect(() => {
     const el = ref.current?.querySelector('a.on')
@@ -35,7 +38,7 @@ export function PortalSwitch({ role }) {
   return (
     <nav className="portal" ref={ref} aria-label="Switch portal">
       {knob && <span className={`knob ${staff ? '' : 'res'}`} style={knob} />}
-      <Link to={staff ? location.pathname : '/ops'} className={staff ? 'on' : ''}><Building2 size={16} />City staff console</Link>
+      <Link to={staff ? path : '/ops'} className={staff ? 'on' : ''}><Building2 size={16} />City staff console</Link>
       <Link to="/resident" className={!staff ? 'on res' : ''}><Smartphone size={16} />Resident app</Link>
     </nav>
   )
@@ -68,7 +71,7 @@ export function RoleSwitcher({ role }) {
         <span className="who"><small>Signed in as</small><b>{r.name}</b></span>
         <ChevronDown size={15} style={{ color: 'var(--tx3)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
       </button>
-      {open && <div className="menu" role="menu">{group(['ops', 'dept', 'council', 'systems'], 'City staff')}{group(['resident'], 'Residents')}</div>}
+      {open && <div className="menu" role="menu">{group(['ops', 'dept', 'crew', 'council', 'systems'], 'City staff')}{group(['resident'], 'Residents')}</div>}
     </div>
   )
 }
@@ -121,14 +124,13 @@ export function SideNav({ role, groups }) {
   )
 }
 
-export function AgentPanel({ role }) {
+export function AgentPanel({ role, open = true, setOpen = () => {} }) {
   const feed = useStore(s => s.feed)
   const stats = useStore(s => s.stats)
   const running = useStore(s => s.running)
   const audit = useStore(s => s.audit)
   const openN = useStore(s => s.requests.filter(isOpen).length)
   const decisions = useStore(s => s.requests.filter(q => q.status === 'review' || (q.flags.includes('escalated') && isOpen(q))).length + s.proposals.filter(p => p.status === 'pending').length)
-  const [open, setOpen] = useState(true)
   const [tab, setTab] = useState('all')
   const [why, setWhy] = useState(null)
   const seen = useRef(new Set(feed.map(f => f.id)))
@@ -140,7 +142,7 @@ export function AgentPanel({ role }) {
     </aside>
   )
   const list = feed.filter(f => tab === 'all' || (tab === 'comms' ? f.kind === 'notify' : ['merge', 'route', 'priority', 'plan', 'storm', 'nudge', 'escalate', 'proposal', 'review', 'reopen', 'resolve'].includes(f.kind)))
-  const base = role === 'dept' ? '/dept/request/' : '/ops/requests/'
+  const base = role === 'dept' ? '/dept/request/' : role === 'council' ? '/council/requests/' : '/ops/requests/'
   return (
     <aside className="agentpanel">
       <div className="ap-head">
@@ -282,12 +284,37 @@ export function Guided() {
 }
 
 export default function Shell({ role, groups, children, agent = true }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('pcc-ap') !== '0' } catch { return true } })
+  const set = v => { setOpen(v); try { localStorage.setItem('pcc-ap', v ? '1' : '0') } catch {} }
   return (
-    <div className={`app ${agent ? '' : 'noagent'}`}>
+    <div className={`app ${agent ? (open ? '' : 'agent-closed') : 'noagent'}`}>
       <TopBar role={role} />
       <SideNav role={role} groups={groups} />
       <main className="main">{children}</main>
-      {agent && <AgentPanel role={role} />}
+      {agent && <AgentPanel role={role} open={open} setOpen={set} />}
+    </div>
+  )
+}
+
+// Resident and crew apps: one phone, sized to the window, with optional side panels.
+export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) {
+  return (
+    <div className="app noagent phoneonly" style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
+      <TopBar role={role} />
+      <div className="resbg">
+        <div className="resgrid">
+          <aside className="resside">{left}</aside>
+          <div className="phone">
+            <div className="notch" />
+            <div className="screen">
+              <div className="sbar"><span>9:41</span><span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor" /><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor" /><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor" /><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" /></svg><svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor" /><rect x="21.5" y="3.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4" /></svg></span></div>
+              <div className="scroll" key={screenKey}>{children}</div>
+              {tabbar}
+            </div>
+          </div>
+          <aside className="resside">{right}</aside>
+        </div>
+      </div>
     </div>
   )
 }

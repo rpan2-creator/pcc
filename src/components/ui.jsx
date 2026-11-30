@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { Sparkles, GitMerge, Route, Bell, Flag, ArrowUpRight, RefreshCcw, ShieldAlert, Snowflake, Map as MapIcon, UserCheck, CalendarCheck, Wrench, CheckCircle2, Undo2, SlidersHorizontal, Truck, Lightbulb, FileCheck2, X, Hand, Split, Send, BrainCircuit, Ban, Construction, LightbulbOff, TrafficCone, TreeDeciduous, Waves, Droplets, Footprints, SprayCan, Trash2, Building2, HardHat, Smartphone, Landmark, Plug, BadgeCheck, RotateCw, Signpost, Car, Toilet, PackageX, Armchair, Building, Thermometer, Volume2, Rat, Check } from 'lucide-react'
+import { Sparkles, GitMerge, Route, Bell, Flag, ArrowUpRight, RefreshCcw, ShieldAlert, Snowflake, Map as MapIcon, UserCheck, CalendarCheck, Wrench, CheckCircle2, Undo2, SlidersHorizontal, Truck, Lightbulb, FileCheck2, X, Hand, Split, Send, BrainCircuit, Ban, Construction, LightbulbOff, TrafficCone, TreeDeciduous, Waves, Droplets, Footprints, SprayCan, Trash2, Building2, HardHat, Smartphone, Landmark, Plug, BadgeCheck, RotateCw, Signpost, Car, Toilet, PackageX, Armchair, Building, Thermometer, Volume2, Rat, Check, ClipboardList } from 'lucide-react'
 import { photoFor } from '../data/photos.js'
 import { CATEGORIES, DEPARTMENTS } from '../data/city.js'
 import { STAGES, STAGE_IX, STATUS_LABEL } from '../store.js'
 
 export const ROLES = {
   ops: { key: 'ops', icon: Building2, name: 'Dana Reyes', title: 'City operations manager', short: 'Operations', color: '#5A4BD1', home: '/ops', desc: 'Watches the whole city, decides what the AI is unsure about, approves big plans' },
-  dept: { key: 'dept', icon: HardHat, name: 'Marcus Lee', title: 'Public Works manager', short: 'Public Works', color: '#B2662E', home: '/dept', desc: 'Accepts work, books crews, closes jobs with proof' },
+  dept: { key: 'dept', icon: ClipboardList, name: 'Marcus Lee', title: 'Public Works manager', short: 'Public Works', color: '#B2662E', home: '/dept', desc: 'Accepts work, books crews, closes jobs with proof' },
+  crew: { key: 'crew', icon: HardHat, name: 'Tom Brennan', title: 'Public Works crew 2 lead', short: 'Field crew', color: '#C27200', home: '/crew', desc: 'Gets the day\'s jobs in order, checks in, closes each one with a photo' },
   council: { key: 'council', icon: Landmark, name: 'James Ortiz', title: 'City council member', short: 'City council', color: '#A8693A', home: '/council', desc: 'Reads city health, equity and where money goes' },
   systems: { key: 'systems', icon: Plug, name: 'IT administrator', title: 'Connected city systems', short: 'Integrations', color: '#4A4A55', home: '/systems', desc: 'Sees how PCC connects to existing city software' },
   resident: { key: 'resident', icon: Smartphone, name: 'Priya Shah', title: 'Resident of Riverside', short: 'Resident app', color: '#2C73D2', home: '/resident', desc: 'Reports problems, votes, follows them to the fix' },

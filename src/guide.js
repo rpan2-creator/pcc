@@ -1,4 +1,4 @@
-import { submitReport, decideReview, accept, schedule, crewFix, confirmFix, triggerStorm, breakPlows, decideProposal, advance, getState, undo, clearRun } from './store.js'
+import { submitReport, decideReview, accept, schedule, crewCheckIn, crewClose, confirmFix, triggerStorm, breakPlows, decideProposal, advance, getState, undo, clearRun } from './store.js'
 import { navigate } from './router.jsx'
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -12,8 +12,10 @@ export const GUIDE = [
   { who: 'Staff console · Dana, operations', path: '/ops', title: 'Nobody had to sort it', text: 'The command center already shows the merged request near the top. The AI panel on the right lists each step it took, with the reason and an undo.' },
   { who: 'Staff console · Marcus, Public Works', path: '/dept/request/REQ-2041', title: 'Public Works accepts and books a crew', text: 'Marcus sees why it ranks high (school bus route, many votes), accepts it and books a crew for tomorrow. Everyone who reported it gets the date automatically.', actionLabel: 'Accept and schedule',
     action: async () => { clearRun(); const q = getState().requests.find(x => x.id === 'REQ-2041'); if (q.status === 'new') { accept('REQ-2041'); await wait(500) } const crew = getState().crews.find(c => c.dept === 'publicworks' && c.status === 'available'); if (crew && getState().requests.find(x => x.id === 'REQ-2041').status === 'accepted') schedule('REQ-2041', crew.id, 1) } },
-  { who: 'Staff console · Public Works crew', path: '/dept/request/REQ-2041', title: 'Next morning: the crew fixes it', text: 'The crew checks in on site and closes out with an after photo. It is not closed yet: a resident has to confirm the fix.', actionLabel: 'Crew fixes it',
-    action: async () => { const q = getState().requests.find(x => x.id === 'REQ-2041'); if (['scheduled', 'accepted', 'new'].includes(q.status)) crewFix('REQ-2041') } },
+  { who: 'Crew app · Tom, Public Works crew', path: '/crew/job/REQ-2041', title: 'Next morning: the crew checks in', text: 'The job is on the crew\'s phone with the residents\' photos and why it is a priority. Tapping "I\'m on site" tells everyone who reported it that a crew is there now.', actionLabel: 'Check in on site',
+    action: async () => { const q = getState().requests.find(x => x.id === 'REQ-2041'); if (q.status === 'scheduled') crewCheckIn('REQ-2041') } },
+  { who: 'Crew app · Tom, Public Works crew', path: '/crew/job/REQ-2041', title: 'Fixed, with an after photo', text: 'The crew closes the job with an after photo and a note. It is not closed yet: a resident has to confirm the fix.', actionLabel: 'Close with photo',
+    action: async () => { const q = getState().requests.find(x => x.id === 'REQ-2041'); if (q.status === 'in_progress') crewClose('REQ-2041', 'Cut out the damaged area, filled and compacted hot asphalt.') } },
   { who: 'Resident app · Priya', path: '/resident/issue/REQ-2041', title: 'Priya confirms the fix', text: 'She sees before and after photos and taps "Yes, it\'s fixed". Only then is it closed, and the City Health index moves.', actionLabel: 'Yes, it\'s fixed',
     action: async () => { const q = getState().requests.find(x => x.id === 'REQ-2041'); if (q.status === 'resolved') confirmFix('REQ-2041', true) } },
   { who: 'Staff console · Dana, operations', path: '/ops/decisions', title: 'When the AI is unsure, a person decides', text: 'A branch is blocking a storm drain: Parks or Water & Sewer? The AI is only 62% sure, so it stops and asks Dana, with its best guess and reason.', actionLabel: 'Send it to Parks',

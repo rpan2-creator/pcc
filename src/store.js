@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
 import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, pointOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v7'
+const KEY = 'pcc-state-v8'
 const H = 3600e3, D = 24 * H
 
 let state = load()
@@ -342,6 +342,23 @@ export function crewFix(id, actor = 'Public Works crew 2') {
     moveClock(s, 55 * 60e3)
   })
   resolve(id, actor)
+}
+// Crew app: check in on site. If the job is booked for later, the demo clock jumps to it.
+export function crewCheckIn(id, actor = 'Tom Brennan (Public Works crew 2)') {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    if (q.scheduledFor && q.scheduledFor > s.now) moveClock(s, q.scheduledFor - s.now)
+    moveClock(s, 20 * 60e3)
+    q.status = 'in_progress'
+    tl(q, s.now, `${actor} checked in on site`, actor)
+    log(s, { actor, kind: 'start', text: `${actor} checked in at ${q.address}`, why: 'GPS check-in from the crew app.', reqId: id, tool: 'Crew app', before })
+    const n = notifyResidents(s, q, `A crew is working on ${id} (${q.address}) right now.`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents a crew is on site at ${q.address}`, why: 'Residents hear about every change, so nobody has to call.', reqId: id, tool: 'SMS / email' })
+  })
+}
+export function crewClose(id, note, actor = 'Tom Brennan (Public Works crew 2)') {
+  update(s => { moveClock(s, 50 * 60e3) })
+  resolve(id, actor, note)
 }
 export function confirmFix(id, ok) {
   update(s => {

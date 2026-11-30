@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { KanbanSquare, Users, Snowflake, ThumbsUp, Info, CalendarCheck, UserCheck, Truck, AlertTriangle, ArrowRight, CloudSnow, Sparkles, Wrench, CheckCircle2, Clock, Camera, MapPin } from 'lucide-react'
+import { KanbanSquare, Map as MapIcon, HardHat, Users, Snowflake, ThumbsUp, Info, CalendarCheck, UserCheck, Truck, AlertTriangle, ArrowRight, CloudSnow, Sparkles, Wrench, CheckCircle2, Clock, Camera, MapPin } from 'lucide-react'
 import Shell from '../components/Shell.jsx'
-import CityMap from '../components/CityMap.jsx'
+import MapView from '../components/MapView.jsx'
+import { LiveMap } from './Ops.jsx'
 import { useStore, deptQueue, etaOf, accept, triggerStorm, breakPlows, repairPlows, crewFix } from '../store.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { Priority, WhyModal, AgentMark, Photo, CatIcon, Status, Num } from '../components/ui.jsx'
@@ -19,12 +20,14 @@ export default function Dept({ sub, id }) {
   const groups = [
     { label: 'Public Works', items: [
       { to: '/dept', label: 'Work queue', icon: KanbanSquare, exact: true, count: newN },
+      { to: '/dept/map', label: 'Live map', icon: MapIcon },
       { to: '/dept/crews', label: 'Crews & fleet', icon: Users },
       { to: '/dept/winter', label: 'Winter operations', icon: Snowflake, count: s.proposals.some(p => p.status === 'pending') ? 1 : 0 },
     ] },
   ]
   let page
   if (sub === 'request') page = <RequestDetail id={id} role="dept" />
+  else if (sub === 'map') page = <LiveMap s={s} base="/dept/request/" dept={DEPT} />
   else if (sub === 'crews') page = <Crews s={s} />
   else if (sub === 'winter') page = <Winter s={s} />
   else page = <Queue s={s} />
@@ -52,6 +55,7 @@ function Queue({ s }) {
       <div className="pagehead">
         <div><div className="eyebrow"><KanbanSquare size={13} />Public Works · work queue</div><h1>Morning, Marcus</h1><p>Potholes, sidewalks and snow for Riverton. The AI already merged duplicates and ranked everything by risk, votes and wait time.</p></div>
         <div className="actions">
+          <Link to="/crew" className="btn"><HardHat size={15} />Crew app</Link>
           <div className="seg">{[['all', 'All work'], ['road', 'Streets'], ['snow', 'Snow']].map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
         </div>
       </div>
@@ -107,7 +111,7 @@ function QCard({ q, p, s, i, onWhy }) {
         <span className="tiny muted" style={{ flex: 1, whiteSpace: 'nowrap' }} title={eta.text}><Clock size={11} style={{ verticalAlign: -1 }} /> {eta.short}</span>
         {q.status === 'new' && <button className="btn sm primary" onClick={() => accept(q.id)}><UserCheck size={13} />Accept</button>}
         {q.status === 'accepted' && <button className="btn sm" onClick={() => navigate(`/dept/request/${q.id}`)}><CalendarCheck size={13} />Schedule</button>}
-        {['scheduled', 'in_progress'].includes(q.status) && q.category !== 'snow' && <button className="btn sm" onClick={() => crewFix(q.id, crew?.name || 'Public Works crew 2')}><Camera size={13} />Fixed</button>}
+        {['scheduled', 'in_progress'].includes(q.status) && crew && <span className="tiny dim row" style={{ gap: 4 }}><HardHat size={12} />{crew.name.replace('Public Works ', '')}</span>}
       </div>
     </div>
   )
@@ -187,7 +191,7 @@ function Winter({ s }) {
       <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.3fr) minmax(360px, 1fr)', alignItems: 'start' }}>
         <div className="card" style={{ overflow: 'hidden' }}>
           <div className="cardhead"><h3>Route map</h3><span className="sub">brighter = sooner</span></div>
-          <div style={{ padding: 10 }}><CityMap requests={snowReqs} snow={plan} now={s.now} onSelect={id => navigate(`/dept/request/${id}`)} /></div>
+          <div style={{ padding: 8 }}><MapView requests={snowReqs} snow={plan} now={s.now} height={560} tags={false} onSelect={id => navigate(`/dept/request/${id}`)} /></div>
         </div>
         <div className="card">
           <div className="cardhead"><AgentMark size="sm" /><h3>Order the AI chose</h3></div>

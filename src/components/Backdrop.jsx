@@ -32,8 +32,8 @@ export default function Backdrop() {
           <filter id="haze"><feGaussianBlur stdDeviation="40" /></filter>
         </defs>
         <g className="bd-l1">
-          <ellipse cx="1180" cy="760" rx="420" ry="260" fill="url(#iri)" style={{ opacity: 'var(--iri)' }} filter="url(#haze)" />
-          <ellipse cx="260" cy="120" rx="360" ry="220" fill="url(#iri)" style={{ opacity: 'var(--iri)' }} filter="url(#haze)" />
+          <ellipse cx="1180" cy="760" rx="420" ry="260" fill="url(#iri)" style={{ opacity: 'var(--iri-o)' }} filter="url(#haze)" />
+          <ellipse cx="260" cy="120" rx="360" ry="220" fill="url(#iri)" style={{ opacity: 'var(--iri-o)' }} filter="url(#haze)" />
         </g>
         <g className="bd-l2" filter="url(#soft)">
           <path d="M-160 560 C 0 380, 60 160, 300 90 S 640 -10, 760 -140" fill="none" stroke="url(#chromeA)" strokeWidth="120" strokeLinecap="round" />

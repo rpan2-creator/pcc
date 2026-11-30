@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Map as MapIcon, Plus, ListChecks, HeartPulse, ChevronUp, ChevronDown, Camera, MapPin, ChevronLeft, Check, Sparkles, Bell, BellRing, Search, Clock3, ChevronRight, Snowflake, X, Phone, Mail, Wallet } from 'lucide-react'
-import { TopBar } from '../components/Shell.jsx'
-import CityMap from '../components/CityMap.jsx'
-import { useStore, upvote, downvote, follow, submitReport, clearRun, etaOf, isOpen, confirmFix, healthOf } from '../store.js'
+import { Map as MapIcon, Plus, ListChecks, HeartPulse, ChevronUp, ChevronDown, Camera, MapPin, ChevronLeft, Check, Sparkles, Bell, BellRing, Search, Clock3, ChevronRight, Snowflake, X, Phone, Mail, Wallet, Building2, HardHat, ArrowRight, Users } from 'lucide-react'
+import { PhoneLayout } from '../components/Shell.jsx'
+import MapView from '../components/MapView.jsx'
+import { useStore, priorityOf, upvote, downvote, follow, submitReport, clearRun, etaOf, isOpen, confirmFix, healthOf } from '../store.js'
 import { EXTRA } from '../data/photos.js'
-import { CATEGORIES, STREETS, DOMAINS, districtName } from '../data/city.js'
+import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, districtName } from '../data/city.js'
 import { Photo, AgentMark, CatIcon, healthColor, Num } from '../components/ui.jsx'
 import { navigate, Link, usePath } from '../router.jsx'
 import { ago, time, day } from '../format.js'
@@ -43,27 +43,39 @@ export default function Resident({ sub, id }) {
   else if (sub === 'mine') screen = <Mine s={s} />
   else if (sub === 'city') screen = <City s={s} />
   else screen = <Home s={s} />
+  const cur = sub === 'issue' ? s.requests.find(x => x.id === id) : null
+  const left = (
+    <>
+      <div className="eyebrow">Resident app · Riverton 311</div>
+      <h2>Report any city problem, then watch it get fixed</h2>
+      <p>A photo and a sentence is enough. Residents see what neighbors already reported, vote on what matters, and get real time estimates from the same system city staff and crews work in.</p>
+      <div className="col" style={{ gap: 8, marginTop: 18 }}>
+        <span className="chip"><Phone size={13} />311 calls land in the same queue</span>
+        <span className="chip"><Mail size={13} />Paper mail is scanned in too</span>
+        <span className="chip"><Sparkles size={13} />Duplicates merge into one request with votes</span>
+      </div>
+    </>
+  )
+  const right = <div className="col" style={{ gap: 12 }}>{cur && <CitySees s={s} q={cur.status === 'merged' ? s.requests.find(x => x.id === cur.mergedInto) || cur : cur} />}<Inbox s={s} /></div>
+  return <PhoneLayout role="resident" left={left} right={right} screenKey={sub + (id || '')} tabbar={<TabBar />}>{screen}</PhoneLayout>
+}
+
+// Side panel: the same request as city staff and the crew see it right now
+function CitySees({ s, q }) {
+  const p = priorityOf(q, s)
+  const crew = s.crews.find(c => c.id === q.crew)
+  const last = s.audit.find(a => a.reqId === q.id && a.kind !== 'notify')
   return (
-    <div className="app noagent" style={{ gridTemplateColumns: '1fr' }}>
-      <TopBar role="resident" />
-      <div className="resbg">
-        <div className="resgrid">
-          <aside className="resside">
-            <div className="eyebrow">Resident app · Riverton 311</div>
-            <h2>One place to report any city problem, and see it get fixed</h2>
-            <p>Potholes, broken lights, missed trash, no heat, flooding, noise. Residents report in a sentence and a photo, see what neighbors already reported, vote on what matters, and get real time estimates from the same AI that coordinates city staff.</p>
-            <div className="col" style={{ gap: 8, marginTop: 18 }}>
-              <span className="chip"><Phone size={13} />311 phone calls land in the same queue</span>
-              <span className="chip"><Mail size={13} />Paper mail is scanned in too</span>
-              <span className="chip"><Sparkles size={13} />Duplicates merge into one request with votes</span>
-            </div>
-          </aside>
-          <div className="phone">
-            <div className="notch" />
-            <div className="screen" key={sub + (id || '')}>{screen}</div>
-            <TabBar />
-          </div>
-          <aside className="resside"><Inbox s={s} /></aside>
+    <div className="card hl">
+      <div className="cardhead"><Building2 size={15} /><h3>What the city sees</h3><span className="right tiny muted">{q.id}</span></div>
+      <div style={{ padding: '12px 16px 16px' }}>
+        <div className="kvr"><span>Department</span><b>{DEPARTMENTS[q.dept].name}</b></div>
+        <div className="kvr"><span>Priority</span><b>{p.level[0].toUpperCase() + p.level.slice(1)} · {p.score}</b></div>
+        <div className="kvr"><span>Crew</span><b>{crew ? crew.name : 'Not booked yet'}</b></div>
+        {last && <div className="tiny dim" style={{ marginTop: 10, lineHeight: 1.5 }}>Latest: {last.text}</div>}
+        <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+          <Link to={`/ops/requests/${q.id}`} className="btn sm"><Building2 size={13} />Staff view</Link>
+          {crew && <Link to={`/crew/job/${q.id}`} className="btn sm"><HardHat size={13} />Crew view</Link>}
         </div>
       </div>
     </div>
@@ -153,8 +165,8 @@ function Home({ s }) {
           <Link to={`/resident/issue/${elmSnow.id}`} className="snowbanner"><Snowflake size={18} /><span style={{ flex: 1 }}><b>Snow emergency</b><small>Elm St is expected to be plowed {etaOf(elmSnow, s).text.toLowerCase()}</small></span><ChevronRight size={16} /></Link>
         )}
         <div className="lsearch"><Search size={15} /><input placeholder="Search a street or problem" value={qq} onChange={e => setQ(e.target.value)} /></div>
-        <div className="lcard" style={{ overflow: 'hidden', marginTop: 10 }}>
-          <CityMap requests={near.slice(0, 40)} theme="light" aspect="tall" legend={false} labels={false} now={s.now} onSelect={id => navigate(`/resident/issue/${id}`)} home={HOME} />
+        <div className="lcard" style={{ overflow: 'hidden', marginTop: 10, padding: 0 }}>
+          <MapView requests={near.slice(0, 40)} theme="light" height={300} compact legend={false} tags={false} now={s.now} onSelect={id => navigate(`/resident/issue/${id}`)} home={HOME} initial="home" />
         </div>
         <div className="fchips">
           <button className={`fchip ${dom === 'all' ? 'on' : ''}`} onClick={() => setDom('all')}>All</button>
@@ -266,7 +278,7 @@ function Issue({ s, id }) {
       <AppHeader title={q.id} back="/resident" right={<button className="iconbtn" onClick={() => follow(q.id)} title={fol ? 'Stop following' : 'Follow'}>{fol ? <BellRing size={20} color="#15171C" /> : <Bell size={20} />}</button>} />
       <div style={{ padding: '0 16px 110px' }}>
         {q.afterPhoto ? (
-          <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 8 }}><Photo c={q.category} label="Before" style={{ borderRadius: 14 }} /><Photo src={EXTRA.crew.src} c={q.category} label="After" style={{ borderRadius: 14 }} /></div>
+          <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 8 }}><Photo c={q.category} label="Before" style={{ borderRadius: 14 }} /><Photo src={(EXTRA.fix?.[q.category] || EXTRA.crew).src} c={q.category} label="After" style={{ borderRadius: 14 }} /></div>
         ) : <Photo c={q.category} style={{ borderRadius: 16 }} />}
         <div className="row" style={{ gap: 12, marginTop: 14, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
@@ -294,6 +306,12 @@ function Issue({ s, id }) {
             <p>{eta.reason}</p>
           </div>
         )}
+        {q.crew && ['scheduled', 'in_progress'].includes(q.status) && (
+          <div className="lcard row" style={{ gap: 10, marginTop: 10 }}>
+            <span className="stepic" style={q.status === 'in_progress' ? { background: '#FFF4E0', color: '#C07A12' } : undefined}><HardHat size={16} /></span>
+            <div style={{ flex: 1 }}><b className="small">{q.status === 'in_progress' ? 'A crew is on site now' : 'A crew is booked'}</b><div className="tiny muted">{s.crews.find(c => c.id === q.crew)?.name} · you'll get a photo when it's done</div></div>
+          </div>
+        )}
         <div className="stepper">
           {STEPS.map(([l, sub], i) => (
             <div key={l} className={`s ${i < ix ? 'done' : i === ix ? 'cur' : ''}`}><span className="b">{i < ix && <Check size={12} strokeWidth={3} />}</span><div><b>{l}</b><small>{sub}</small></div></div>
@@ -303,6 +321,8 @@ function Issue({ s, id }) {
           <div className="tiny muted" style={{ fontWeight: 700, margin: '6px 4px 8px' }}>Messages from the city</div>
           {msgs.map(m => <div key={m.id} className="bubble bot" style={{ marginBottom: 8 }}><div className="tiny muted" style={{ marginBottom: 3 }}>{day(m.at)}, {time(m.at)}</div>{m.text}</div>)}
         </>}
+        <div className="tiny muted" style={{ fontWeight: 700, margin: '14px 4px 8px' }}>Location</div>
+        <div className="lcard" style={{ padding: 0, overflow: 'hidden' }}><MapView requests={[q]} selected={q.id} theme="light" height={160} compact legend={false} tags={false} interactive={false} now={s.now} initial="focus" home={HOME} /></div>
       </div>
     </>
   )

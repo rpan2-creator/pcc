@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Building2, Smartphone, ArrowRight, Play, Check, Camera, Sparkles, Layers, Route, Wrench, BellRing, Landmark, ShieldCheck, Undo2, Scale, HeartPulse, Users } from 'lucide-react'
+import { HardHat, Building2, Smartphone, ArrowRight, Play, Check, Camera, Sparkles, Layers, Route, Wrench, BellRing, Landmark, ShieldCheck, Undo2, Scale, HeartPulse, Users } from 'lucide-react'
 import { Logo, ThemeToggle } from '../components/Shell.jsx'
 import { useStore, healthOf, reset, setGuided } from '../store.js'
 import { CATEGORIES, DOMAINS } from '../data/city.js'
@@ -107,7 +107,10 @@ export default function Landing() {
             <Link to="/ops" className="hp spot"><span className="pi"><Building2 size={22} /></span><span><b>City staff console</b><small>Operations, departments, council</small></span><ArrowRight className="go" size={18} /></Link>
             <Link to="/resident" className="hp res spot"><span className="pi"><Smartphone size={22} /></span><span><b>Resident app</b><small>Report, vote, track a fix</small></span><ArrowRight className="go" size={18} /></Link>
           </div>
-          <button className="btn ghost" style={{ marginTop: 18, color: 'var(--tx2)' }} onClick={demo}><Play size={14} />Play the 3-minute guided demo</button>
+          <div className="row" style={{ gap: 8, marginTop: 18, justifyContent: 'center' }}>
+            <Link to="/crew" className="btn ghost" style={{ color: 'var(--tx2)' }}><HardHat size={14} />Field crew app</Link>
+            <button className="btn ghost" style={{ color: 'var(--tx2)' }} onClick={demo}><Play size={14} />Play the guided demo</button>
+          </div>
         </div>
         <div className="scrollhint"><i />Scroll</div>
       </header>
