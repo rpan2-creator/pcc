@@ -52,6 +52,7 @@ function buildStyle(P, light) {
     sources: {
       omt: { type: 'vector', url: `${OFM}/planet`, attribution: '© OpenStreetMap contributors · OpenFreeMap' },
       routes: { type: 'geojson', data: empty },
+      path: { type: 'geojson', data: empty },
       reqs: { type: 'geojson', data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 12, clusterProperties: { high: ['+', ['case', ['==', ['get', 'level'], 'high'], 1, 0]] } },
     },
     layers: [
@@ -68,6 +69,8 @@ function buildStyle(P, light) {
       ...roads(P, false),
       { id: 'route-glow', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(42, 6), 'line-opacity': 0.25, 'line-blur': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
       { id: 'route', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(9, 2.4) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'path-glow', type: 'line', source: 'path', paint: { 'line-color': '#0A84FF', 'line-width': 9, 'line-opacity': 0.18, 'line-blur': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'path', type: 'line', source: 'path', paint: { 'line-color': '#0A84FF', 'line-width': 3, 'line-dasharray': [1.5, 1.2] }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
       {
         id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13.5, filter: ['!', ['has', 'hide_3d']],
         paint: {
@@ -129,7 +132,7 @@ const iconSvg = c => (iconCache[c] ||= renderToStaticMarkup(createElement(CAT_IC
 
 export default function MapView({
   requests = [], selected, onSelect, snow, now, height = 460, theme: themeProp, home, legend = true,
-  labels = true, total, initial = 'city', compact = false, tags = true, interactive = true, onPick,
+  labels = true, total, path, stops, initial = 'city', compact = false, tags = true, interactive = true, onPick,
 }) {
   const wrap = useRef(null), box = useRef(null), map = useRef(null)
   const markers = useRef(new Map()), extras = useRef([])
@@ -172,7 +175,7 @@ export default function MapView({
     map.current = m
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
     m.scrollZoom.setWheelZoomRate(1 / 300)
-    m.on('load', () => { setReady(true); fitCity(false); setZoom(m.getZoom()) })
+    m.on('load', () => { if (compact) for (const l of ['cluster', 'cluster-halo', 'cluster-n', 'single']) m.setLayoutProperty(l, 'visibility', 'none'); setReady(true); fitCity(false); setZoom(m.getZoom()) })
     m.on('zoomend', () => setZoom(m.getZoom()))
     m.on('zoom', () => setZoom(m.getZoom()))
     m.on('rotate', () => setBearing(m.getBearing()))
@@ -216,17 +219,23 @@ export default function MapView({
       el.dataset.id = q.id
       el.className = `maplibregl-marker ${cls}`
       el.setAttribute('aria-label', `${CATEGORIES[q.category].label}, ${q.address}`)
-      const html = `<span class="halo"></span><span class="core">${iconSvg(q.category)}</span>${n > 2 ? `<span class="n">${n}</span>` : ''}${topIds.has(q.id) ? `<span class="tag">${CATEGORIES[q.category].label} · ${n}</span>` : ''}`
+      const html = `<span class="halo"></span><span class="core">${iconSvg(q.category)}</span>${stops?.[q.id] ? `<span class="n stop">${stops[q.id]}</span>` : n > 2 ? `<span class="n">${n}</span>` : ''}${topIds.has(q.id) ? `<span class="tag">${CATEGORIES[q.category].label} · ${n}</span>` : ''}`
       if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html }
     })
     for (const [id, mk] of markers.current) if (!seen.has(id)) { mk.remove(); markers.current.delete(id) }
-  }, [ranked, pick, selected, ready, theme, snow])
+  }, [ranked, pick, selected, ready, theme, snow, stops])
 
   // cluster source mirrors the pins for region zooms
   useEffect(() => {
     const m = map.current; if (!m || !ready) return
     m.getSource('reqs')?.setData({ type: 'FeatureCollection', features: ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).map(({ q, p }) => ({ type: 'Feature', properties: { id: q.id, level: p.level }, geometry: { type: 'Point', coordinates: toLL(q.x, q.y) } })) })
   }, [ranked, ready])
+
+  // a crew's route: stops joined in order
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    m.getSource('path')?.setData(path && path.length > 1 ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: path.map(p => toLL(p.x, p.y)) } } : { type: 'FeatureCollection', features: [] })
+  }, [path, ready])
 
   // snow routes
   useEffect(() => {
@@ -261,7 +270,7 @@ export default function MapView({
   const card = ranked.find(x => x.q.id === pick)
   const tipQ = !card && tip && ranked.find(x => x.q.id === tip)
   const ez = zoom - ks.current
-  const zc = ez < 12.6 ? 'z-region' : ez < 13.6 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
+  const zc = !compact && ez < 12.6 ? 'z-region' : ez < 13.6 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
   const openCount = ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).length
 
   return (

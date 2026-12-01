@@ -157,7 +157,7 @@ function Home({ s }) {
   const elmSnow = s.storm && s.requests.find(q => q.category === 'snow' && q.street === 'murray' && isOpen(q))
   return (
     <>
-      <div className="apphead"><span style={{ width: 8 }} /><div style={{ flex: 1 }}><div className="tiny muted">Good morning, Priya</div><b>Around 1923 Murray Avt</b></div><Link to="/resident/mine" className="iconbtn"><Bell size={20} /></Link></div>
+      <div className="apphead"><span style={{ width: 8 }} /><div style={{ flex: 1 }}><div className="tiny muted">Good morning, Priya</div><b>Around 1923 Murray Ave</b></div><Link to="/resident/mine" className="iconbtn"><Bell size={20} /></Link></div>
       <div style={{ padding: '0 14px 110px' }}>
         <Link to="/resident/report" className="reportcta"><span className="ic"><Camera size={20} /></span><span><b>Report a problem</b><small>A photo and a sentence. The AI does the rest.</small></span><ChevronRight size={18} /></Link>
         {elmSnow && (

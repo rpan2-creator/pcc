@@ -337,6 +337,32 @@ export function crewFix(id, actor = 'Public Works crew 2') {
   })
   resolve(id, actor)
 }
+// Crew app: heading to the job. Residents get a heads-up with the crew's ETA.
+export function crewEnRoute(id, mins = 15, actor = 'Tom Brennan (Public Works crew 2)') {
+  update(s => {
+    const q = req(s, id)
+    if (q.scheduledFor && q.scheduledFor > s.now) moveClock(s, q.scheduledFor - s.now)
+    q.enRoute = s.now
+    tl(q, s.now, `${actor} is on the way (about ${mins} min)`, actor)
+    log(s, { actor, kind: 'start', text: `${actor} started driving to ${q.address}`, why: 'Crew tapped "Start route" in the crew app.', reqId: id, tool: 'Crew app' })
+    const n = notifyResidents(s, q, `A crew is on the way to ${q.address} (about ${mins} minutes).`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents a crew is on the way`, why: 'Residents hear about every change.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// Crew app: can't finish. The department gets the problem; residents get an honest new estimate.
+export function crewBlock(id, reason, actor = 'Tom Brennan (Public Works crew 2)') {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    moveClock(s, 25 * 60e3)
+    q.status = 'scheduled'; q.flags = [...new Set([...q.flags, 'blocked'])]; q.blocked = reason
+    q.scheduledFor = s.now + 24 * 36e5
+    tl(q, s.now, `${actor} could not finish: ${reason}`, actor)
+    log(s, { actor, kind: 'escalate', text: `${actor} flagged ${id}: ${reason}`, why: 'The crew found something on site that needs a decision. The department was asked to rebook.', reqId: id, tool: 'Crew app', before })
+    const n = notifyResidents(s, q, `Update on ${id}: the crew found a bigger problem on site (${reason.toLowerCase()}). The city is rebooking it; new estimate tomorrow.`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents about the delay on ${id}`, why: 'An honest new date beats silence.', reqId: id, tool: 'SMS / email' })
+    toast(s, `Crew flagged ${id}: ${reason}`, 'warn', `/dept/request/${id}`)
+  })
+}
 // Crew app: check in on site. If the job is booked for later, the demo clock jumps to it.
 export function crewCheckIn(id, actor = 'Tom Brennan (Public Works crew 2)') {
   update(s => {
