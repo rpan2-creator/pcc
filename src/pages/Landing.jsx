@@ -190,7 +190,7 @@ export default function Landing() {
                 <span className="tiny muted" style={{ width: 80, textAlign: 'right' }}>{d.open} open</span>
               </div>
             ))}
-            <Link to="/council" className="btn" style={{ marginTop: 16 }}><HeartPulse size={15} />See the full City Health dashboard</Link>
+            <Link to="/ops/insights" className="btn" style={{ marginTop: 16 }}><HeartPulse size={15} />See the full City Health dashboard</Link>
           </div>
         </div>
       </section>
@@ -221,7 +221,7 @@ export default function Landing() {
       <footer className="lfoot">
         <span>PCC · Public Complaint Coordinator · a design concept. Set in Pittsburgh, PA as a concept. Not affiliated with the City of Pittsburgh. Requests and people are simulated. Map data © OpenStreetMap contributors.</span>
         <span className="spacer" />
-        <Link to="/systems" className="link">Integrations</Link>
+        <Link to="/ops/settings/integrations" className="link">Integrations</Link>
         <Link to="/credits" className="link">Photo credits</Link>
       </footer>
     </div>

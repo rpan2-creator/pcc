@@ -1,13 +1,20 @@
-import { usePath } from './router.jsx'
+import { usePath, navigate } from './router.jsx'
+
+// Old links from before the console was one platform keep working.
+function legacy(path) {
+  const [, area, sub, id] = path.split('/')
+  if (area === 'dept') return sub === 'request' && id ? `/ops/requests/${id}` : sub === 'winter' ? '/ops/crews/snow' : sub === 'crews' ? '/ops/crews/fleet' : sub === 'map' ? '/ops/requests?view=map' : '/ops/requests?view=board'
+  if (area === 'council') return sub === 'requests' && id ? `/ops/requests/${id}` : sub === 'patterns' ? '/ops/insights/repeat' : '/ops/insights'
+  if (area === 'systems') return '/ops/settings/integrations'
+  if (area === 'ops') return { decisions: '/ops?tab=decide', map: '/ops/requests?view=map', health: '/ops/insights', data: '/ops/agent/data', history: '/ops/agent' }[sub] || null
+  return null
+}
 import Landing from './pages/Landing.jsx'
-import Ops from './pages/Ops.jsx'
-import Dept from './pages/Dept.jsx'
+import Staff from './pages/Staff.jsx'
 import Resident from './pages/Resident.jsx'
-import Council from './pages/Council.jsx'
-import Systems from './pages/Systems.jsx'
 import Credits from './pages/Credits.jsx'
 import Crew from './pages/Crew.jsx'
-import { Toasts, DemoControls, Guided } from './components/Shell.jsx'
+import { Toasts, Guided } from './components/Shell.jsx'
 
 import { useEffect } from 'react'
 import './theme.js'
@@ -39,17 +46,17 @@ export default function App() {
   }, [])
 
   const path = usePath()
+  const to = legacy(path)
+  useEffect(() => { if (to) navigate(to, { replace: true }) }, [to])
   const [, area, sub, id] = path.split('/')
   useEffect(() => { document.querySelector('.main')?.scrollTo?.(0, 0); if (!area) window.scrollTo(0, 0) }, [path])
   let page
-  if (area === 'ops') page = <Ops sub={sub} id={id} />
-  else if (area === 'dept') page = <Dept sub={sub} id={id} />
+  if (to) page = null
+  else if (area === 'ops') page = <Staff sub={sub} id={id} />
   else if (area === 'resident') page = <Resident sub={sub} id={id} />
-  else if (area === 'council') page = <Council sub={sub} id={id} />
-  else if (area === 'systems') page = <Systems />
   else if (area === 'credits') page = <Credits />
   else if (area === 'crew') page = <Crew sub={sub} id={id} />
   else page = <Landing />
-  return <><Backdrop />{page}<Toasts /><Guided /><DemoControls /></>
+  return <><Backdrop />{page}<Toasts /><Guided /></>
 }
 

@@ -2,7 +2,7 @@ import { HeartPulse, Sparkles, TrendingUp, TrendingDown, MapPin, Wallet, Info, A
 import { healthOf, isOpen, priorityOf } from '../store.js'
 import { CATEGORIES, DOMAINS, DEPARTMENTS, districtName } from '../data/city.js'
 import { HealthRing, healthColor, CatIcon, Num, AgentMark } from '../components/ui.jsx'
-import { navigate } from '../router.jsx'
+import { openDrawer } from '../session.js'
 
 const D = 864e5
 // Illustrative budget figures for the concept (FY2026, $M). Not real city budget data.
@@ -12,7 +12,7 @@ export const BUDGET = [
 ]
 const TREND = [69, 70, 68, 71, 72, 71, 73, 72, 74, 75, 76]
 
-export default function Health({ s, base = '/ops/requests/', title = 'City health' }) {
+export default function Health({ s, head, part = 'overview' }) {
   const h = healthOf(s)
   const trend = [...TREND, h.index]
   const open = s.requests.filter(isOpen)
@@ -26,7 +26,7 @@ export default function Health({ s, base = '/ops/requests/', title = 'City healt
   const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
   return (
     <div className="page" style={{ maxWidth: 1400 }}>
-      <div className="pagehead"><div><h1>City health</h1><p>One live score across every city service.</p></div></div>
+      {head}
 
       <div className="grid" style={{ gridTemplateColumns: '340px minmax(0, 1fr)', alignItems: 'stretch', marginBottom: 14 }}>
         <div className="card spot" style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
@@ -70,22 +70,7 @@ export default function Health({ s, base = '/ops/requests/', title = 'City healt
         </div>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', alignItems: 'start' }}>
-        <div className="card">
-          <div className="cardhead"><MapPin size={15} /><h3>Fairness by district</h3><span className="sub">average days waiting</span></div>
-          <div style={{ padding: '12px 16px' }}>
-            {[...h.districts].sort((a, b) => b.wait - a.wait).map(d => {
-              const lag = d.wait - avgWait > s.rules.equityGap
-              return (
-                <div key={d.id} style={{ padding: '7px 0' }}>
-                  <div className="row small" style={{ marginBottom: 5 }}><span style={{ flex: 1, fontWeight: 600 }}>{d.name}</span>{lag && <span className="pill warn" style={{ height: 20, marginRight: 8 }}>boosted</span>}<span className="mono" style={{ fontWeight: 700 }}>{d.wait.toFixed(1)} d</span></div>
-                  <div className="hbar"><i style={{ width: `${(d.wait / maxWait) * 100}%`, background: lag ? 'var(--amber)' : 'var(--mint)' }} /></div>
-                </div>
-              )
-            })}
-            <div className="tiny muted" style={{ marginTop: 8 }}>City average {avgWait.toFixed(1)} days. A district more than {s.rules.equityGap.toFixed(1)} days above it gets an equity boost.</div>
-          </div>
-        </div>
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' }}>
         <div className="card">
           <div className="cardhead"><Wallet size={15} /><h3>Where the money goes</h3><span className="sub">FY2026 · illustrative</span></div>
           <div style={{ padding: '12px 16px' }}>
@@ -101,7 +86,7 @@ export default function Health({ s, base = '/ops/requests/', title = 'City healt
         <div className="card">
           <div className="cardhead"><AlertTriangle size={15} /><h3>Hotspots to watch</h3></div>
           {hot.map(({ q, p }) => (
-            <div key={q.id} className="row" style={{ padding: '10px 16px', borderTop: '1px solid var(--line)', gap: 10, cursor: 'pointer' }} onClick={() => navigate(base + q.id)}>
+            <div key={q.id} className="row" style={{ padding: '10px 16px', borderTop: '1px solid var(--line)', gap: 10, cursor: 'pointer' }} onClick={() => openDrawer(q.id)}>
               <CatIcon c={q.category} size={30} />
               <div style={{ flex: 1, minWidth: 0 }}><b className="small" style={{ fontWeight: 600 }}>{CATEGORIES[q.category].label}</b><div className="tiny muted">{q.address} · {districtName(q.district)} · {q.upvotes} votes</div></div>
               <span className="mono small" style={{ fontWeight: 750, color: p.level === 'high' ? 'var(--red)' : 'var(--amber)' }}>{p.score}</span>

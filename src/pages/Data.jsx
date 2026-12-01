@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Smartphone, Phone, Globe, Mail, MessagesSquare, Database, ScanText, Radio, ShieldCheck, Check, X, TriangleAlert, Sparkles, MapPin, Layers, Split, Clock3, EyeOff, Play, RotateCcw, ArrowRight, Filter } from 'lucide-react'
+import { Lock, Smartphone, Phone, Globe, Mail, MessagesSquare, Database, ScanText, Radio, ShieldCheck, Check, X, TriangleAlert, Sparkles, MapPin, Layers, Split, Clock3, EyeOff, Play, RotateCcw, ArrowRight, Filter } from 'lucide-react'
 import { setDataRule, DATA_DEFAULTS } from '../store.js'
 import { AgentMark } from '../components/ui.jsx'
 import { Link } from '../router.jsx'
+import { useMe, can, why } from '../session.js'
 
 // Where reports come from. Shares are illustrative for the concept.
 export const SOURCES = [
@@ -40,7 +41,7 @@ const CASES = [
       { icon: Clock3, t: 'How long?', r: '"Like a week" → reported out since about Nov 30', ok: true },
       { icon: ShieldCheck, t: 'Sure enough to act?', r: '64% is below your 80% bar, so the agent stops and asks a person.', ok: 'warn' },
     ],
-    out: { kind: 'held', text: 'Held for staff with both places on a map. One click picks the right one.', link: '/ops/decisions' },
+    out: { kind: 'held', text: 'Held for staff with both places on a map. One click picks the right one.', link: '/ops?tab=decide' },
   },
   {
     k: 'legacy', icon: Database, label: 'Old work order',
@@ -51,7 +52,7 @@ const CASES = [
       { icon: Split, t: 'Linked records', r: 'WO-90117 at the same address was closed in June 2024. This one was never closed: a paperwork gap, not a live hole.', ok: true },
       { icon: Layers, t: 'What it tells us', r: 'Third pothole at this address in two years. Patching keeps failing here.', ok: true },
     ],
-    out: { kind: 'ok', text: 'Asked Public Works to close WO-88213, and flagged 1900 Murray Ave as a repeat spot for the council.', link: '/council' },
+    out: { kind: 'ok', text: 'Asked Public Works to close WO-88213, and flagged 1900 Murray Ave as a repeat spot for the council.', link: '/ops/insights/repeat' },
   },
   {
     k: 'email', icon: Mail, label: 'Council email',
@@ -67,7 +68,10 @@ const CASES = [
   },
 ]
 
-export default function DataPage({ s }) {
+export default function DataPage({ s, head }) {
+  const m = useMe()
+  const ed = can('data', m)
+  const set = (k, v) => ed && setDataRule(k, v, m.name)
   const rules = s.rules.data || DATA_DEFAULTS
   const [ci, setCi] = useState(0)
   const [shown, setShown] = useState(99)
@@ -77,11 +81,8 @@ export default function DataPage({ s }) {
 
   return (
     <div className="page wide">
-      <div className="pagehead">
-        <div><h1>Data sources</h1><p>The agent reads eight sources. Not all of it is clean, so every record is checked before it counts.</p></div>
-        <div className="row" style={{ gap: 8 }}><Link to="/ops/history" className="btn"><RotateCcw size={14} />Undo a rule change</Link></div>
-      </div>
-
+      {head}
+      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} />{why('data', m)} You can read every source and rule here.</div>}
       <div className="funnel card">
         {[['1,284', 'records in', 'this week, all sources', Filter], ['296', 'duplicates merged', 'same place, same problem', Layers], ['41', 'held for staff', 'agent was unsure', TriangleAlert], ['35', 'set aside', 'spam, jokes, not a city service', X], ['912', 'became requests', 'with a place, a type and an owner', Check]].map(([n, l, sub, I], i) => (
           <div key={l} className={`fn ${i === 4 ? 'last' : ''}`}><I size={16} /><b>{n}</b><span>{l}</span><small>{sub}</small></div>
@@ -100,7 +101,7 @@ export default function DataPage({ s }) {
             <div className="row tiny" style={{ justifyContent: 'space-between', marginTop: 6 }}><span className="muted">Clean on arrival</span><b>{x.q}%</b></div>
             <div className="srcissue"><TriangleAlert size={12} />{x.issue}</div>
             <div className="seg sm" style={{ marginTop: 10 }}>
-              {TRUST.map(([v, l]) => <button key={v} className={rules.trust[x.k] === v ? 'on' : ''} onClick={() => setDataRule(`trust.${x.k}`, v)}>{l}</button>)}
+              {TRUST.map(([v, l]) => <button key={v} className={rules.trust[x.k] === v ? 'on' : ''} disabled={!ed} onClick={() => set(`trust.${x.k}`, v)}>{l}</button>)}
             </div>
           </div>
         ))}
@@ -137,15 +138,15 @@ export default function DataPage({ s }) {
             <p className="tiny muted" style={{ margin: '4px 0 14px' }}>You set these. The agent follows them. Every change is logged.</p>
             <div className="rule">
               <div><b>Duplicate radius</b><small>Reports this close, same type, are merged</small></div>
-              <div className="seg sm">{[30, 60, 90].map(v => <button key={v} className={rules.matchRadius === v ? 'on' : ''} onClick={() => setDataRule('matchRadius', v)}>{v} m</button>)}</div>
+              <div className="seg sm">{[30, 60, 90].map(v => <button key={v} className={rules.matchRadius === v ? 'on' : ''} disabled={!ed} onClick={() => set('matchRadius', v)}>{v} m</button>)}</div>
             </div>
             <div className="rule">
               <div><b>Stale record cutoff</b><small>Old work orders past this are not trusted</small></div>
-              <div className="seg sm">{[90, 180, 365].map(v => <button key={v} className={rules.staleDays === v ? 'on' : ''} onClick={() => setDataRule('staleDays', v)}>{v} d</button>)}</div>
+              <div className="seg sm">{[90, 180, 365].map(v => <button key={v} className={rules.staleDays === v ? 'on' : ''} disabled={!ed} onClick={() => set('staleDays', v)}>{v} d</button>)}</div>
             </div>
             <div className="rule">
               <div><b>Hide personal details</b><small>Names, phones and photos of people stay private</small></div>
-              <button className={`toggle ${rules.redact ? 'on' : ''}`} onClick={() => setDataRule('redact', !rules.redact)} aria-pressed={rules.redact}><i /></button>
+              <button className={`toggle ${rules.redact ? 'on' : ''}`} disabled={!ed} onClick={() => set('redact', !rules.redact)} aria-pressed={rules.redact}><i /></button>
             </div>
             <div className="rule">
               <div><b>Confidence bar</b><small>Below this, the agent asks a person</small></div>

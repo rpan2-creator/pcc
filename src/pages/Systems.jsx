@@ -1,5 +1,4 @@
 import { Plug, Inbox, ClipboardList, Database, Truck, Map as MapIcon, MessageSquare, Globe, ArrowRight, ArrowLeftRight } from 'lucide-react'
-import Shell from '../components/Shell.jsx'
 import { useStore } from '../store.js'
 import { AgentMark, FeedIcon } from '../components/ui.jsx'
 import { time } from '../format.js'
@@ -14,14 +13,12 @@ const SYSTEMS = [
   { id: 'Public map', icon: Globe, name: 'Public issue map', vendor: 'Part of PCC', reads: 'Upvotes', writes: 'Open issues, status, plow times' },
 ]
 
-export default function Systems() {
+export default function Systems({ head }) {
   const s = useStore()
-  const groups = [{ label: 'IT', items: [{ to: '/systems', label: 'Connected systems', icon: Plug, exact: true }] }]
   const log = s.feed.filter(f => f.tool).slice(0, 40)
   return (
-    <Shell role="systems" groups={groups} agent={false}>
       <div className="page" style={{ maxWidth: 1400 }}>
-        <div className="pagehead"><div><h1>Connected systems</h1><p>Nothing is replaced. PCC reads and writes where staff already work.</p></div></div>
+        {head}
         <div className="card pad" style={{ marginBottom: 16 }}>
           <div className="row" style={{ gap: 0, justifyContent: 'space-between', alignItems: 'stretch' }}>
             {['Residents', 'PCC agent', 'City systems', 'Departments'].map((x, i) => (
@@ -69,6 +66,5 @@ export default function Systems() {
           </div>
         </div>
       </div>
-    </Shell>
   )
 }

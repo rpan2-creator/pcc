@@ -3,7 +3,8 @@ import { ChevronRight, MapPin, Users, ThumbsUp, Clock3, Split, Send, Route as Ro
 import { useStore, priorityOf, etaOf, accept, schedule, resolve, reroute, unmerge, overridePriority, editMessageAndSend, decideReview } from '../store.js'
 import { EXTRA } from '../data/photos.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
-import { Priority, Status, Conf, WhyModal, Photo, AgentMark, LEVEL, Modal, ModalHead, Workflow, CatIcon, nextStepOf } from '../components/ui.jsx'
+import { Priority, Status, Conf, WhyModal, Photo, AgentMark, LEVEL, Modal, ModalHead, Workflow, CatIcon, nextStepOf, resSay } from '../components/ui.jsx'
+import { useMe, can, why as whyNot, openDrawer } from '../session.js'
 import MapView from '../components/MapView.jsx'
 import { Link, navigate } from '../router.jsx'
 import { ago, dayTime } from '../format.js'
@@ -25,29 +26,26 @@ export function loopOf(q, s) {
   const reps = s.reports.filter(r => q.reports.includes(r.id))
   const items = [
     ...reps.map(r => ({ at: r.at, lane: 'res', text: `${r.residentName} reported it${r.channel ? ` by ${r.channel.toLowerCase()}` : ''}`, who: `“${r.text.slice(0, 90)}${r.text.length > 90 ? '…' : ''}”` })),
-    { at: q.createdAt + 3 * 60e3, lane: 'ai', text: `Sorted as ${CATEGORIES[q.category].label.toLowerCase()} and sent to ${DEPARTMENTS[q.dept].name}`, who: 'PCC agent' },
+    { at: q.createdAt + 3 * 60e3, lane: 'ai', text: q.status === 'review' || q.reviewNote ? `Not sure who owns it (${Math.round(q.confidence * 100)}%), so it asked a person` : `Sorted as ${CATEGORIES[q.category].label.toLowerCase()} and sent to ${DEPARTMENTS[q.dept].name}`, who: 'PCC agent' },
     ...q.timeline.map(t => ({ at: t.at, lane: laneOf(t.who), text: t.text, who: t.who === 'agent' ? 'PCC agent' : t.who })),
     ...s.audit.filter(a => a.reqId === q.id && a.kind === 'notify').map(a => ({ at: a.at + 1000, lane: 'ai', text: a.text, who: 'PCC agent · SMS / email' })),
   ]
   return items.sort((a, b) => a.at - b.at)
 }
 
-export default function RequestDetail({ id, role }) {
+export default function RequestDetail({ id }) {
   const s = useStore()
   const q = s.requests.find(x => x.id === id)
   const [why, setWhy] = useState(false)
   const [rr, setRR] = useState(false)
-  const [sched, setSched] = useState(false)
   const [edit, setEdit] = useState(false)
-  const [fix, setFix] = useState(false)
   if (!q) return <div className="page"><div className="card empty">Request {id} was not found. It may have been merged into another request.</div></div>
   const p = priorityOf(q, s)
   const eta = etaOf(q, s)
   const cat = CATEGORIES[q.category]
   const reps = s.reports.filter(r => q.reports.includes(r.id)).sort((a, b) => b.at - a.at)
-  const actor = role === 'dept' ? 'Marcus Lee' : 'Dana Reyes'
-  const base = role === 'dept' ? '/dept' : role === 'council' ? '/council' : '/ops'
-  const listTo = role === 'dept' ? '/dept' : role === 'council' ? '/council' : '/ops/requests'
+  const m = useMe()
+  const actor = m.name
   const crew = s.crews.find(c => c.id === q.crew)
   const ns = nextStepOf(q)
   const loop = loopOf(q, s)
@@ -56,19 +54,23 @@ export default function RequestDetail({ id, role }) {
     ? `Update on ${q.id}: a ${DEPARTMENTS[q.dept].short} crew is scheduled ${eta.text.toLowerCase()}. Thanks to everyone who reported it.`
     : `Thanks for reporting the ${cat.label.toLowerCase()} at ${q.address}. ${q.reports.length} residents reported it. Current estimate: ${eta.text.toLowerCase()}. We will message you when a crew is scheduled.`
   const nudged = q.flags.includes('nudged'), escalated = q.flags.includes('escalated')
-  const canAct = role !== 'council'
+  const canAct = can('override', m)
+  const lock = need => can(need, m) ? {} : { disabled: true, title: whyNot(need, m) }
+  const blocked = q.flags.includes('blocked') && q.status === 'scheduled'
 
-  // the single most useful action for where this request is
+  // the one action for the step this request is on; it opens the same panel as the inbox
+  const act = label => <button className="btn primary" onClick={() => openDrawer(q.id, { action: true })}>{label}<ArrowRight size={14} /></button>
   let primary = null
-  if (q.status === 'review' && role === 'ops') primary = <button className="btn primary go" onClick={() => navigate('/ops/decisions')}><Inbox size={15} />Decide who handles it<ArrowRight size={14} /></button>
-  else if (q.status === 'new' && canAct) primary = <button className="btn primary" onClick={() => accept(q.id, actor)}><UserCheck size={15} />Accept for {DEPARTMENTS[q.dept].short}</button>
-  else if (q.status === 'accepted' && canAct) primary = <button className="btn primary" onClick={() => setSched(true)}><CalendarCheck size={15} />Book a crew</button>
-  else if (q.status === 'scheduled' || q.status === 'in_progress') primary = <Link to="/crew" className="btn go"><HardHat size={15} />See it in the crew app<ArrowRight size={14} /></Link>
-  else if (q.status === 'resolved') primary = <Link to={`/resident/issue/${q.id}`} className="btn go"><Smartphone size={15} />See what the resident sees<ArrowRight size={14} /></Link>
+  if (q.status === 'review') primary = act(q.reviewKind === 'route' ? 'Choose department' : q.reviewKind === 'category' ? 'Choose type' : 'Compare')
+  else if (blocked) primary = act('Reschedule')
+  else if (q.status === 'new') primary = act('Accept & assign')
+  else if (q.status === 'accepted') primary = act('Assign crew')
+  else if (q.status === 'scheduled' || q.status === 'in_progress') primary = <Link to={`/crew/job/${q.id}#next`} className="btn go"><HardHat size={15} />Open in the crew app<ArrowRight size={14} /></Link>
+  else if (q.status === 'resolved') primary = <Link to={`/resident/issue/${q.id}#next`} className="btn go"><Smartphone size={15} />Open in the resident app<ArrowRight size={14} /></Link>
 
   return (
     <div className="page wide">
-      <div className="crumbs"><Link to={base}>{role === 'dept' ? 'Work queue' : role === 'council' ? 'City health' : 'Overview'}</Link><ChevronRight size={13} />{role === 'ops' && <><Link to={listTo}>All requests</Link><ChevronRight size={13} /></>}<span>{q.id}</span></div>
+      <div className="crumbs"><Link to="/ops/requests">Requests</Link><ChevronRight size={13} /><span>{q.id}</span></div>
 
       <div className="card rq-hero" style={{ marginBottom: 14 }}>
         <div className="rq-photos">
@@ -76,7 +78,7 @@ export default function RequestDetail({ id, role }) {
           {q.afterPhoto && <Photo src={(EXTRA.fix?.[q.category] || EXTRA.crew).src} c={q.category} label="After · crew" style={{ aspectRatio: '1' }} />}
         </div>
         <div className="rq-main">
-          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><span className="id">{q.id}</span><Status s={q.status} />{escalated ? <span className="pill warn">Escalated to operations</span> : nudged ? <span className="pill warn">Late · department reminded</span> : null}{q.flags.includes('reopened') && <span className="pill bad">Reopened by a resident</span>}</div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><span className="id">{q.id}</span><Status q={q} />{blocked && <span className="pill bad">Crew flagged: {q.blocked}</span>}{escalated ? <span className="pill warn">Escalated to operations</span> : nudged ? <span className="pill warn">Late · department reminded</span> : null}{q.flags.includes('reopened') && <span className="pill bad">Reopened by a resident</span>}</div>
           <h1 className="row" style={{ gap: 12, marginTop: 10 }}><CatIcon c={q.category} size={38} />{cat.label}</h1>
           <div className="rq-addr">{q.address} · {districtName(q.district)}{q.nearby ? ` · near ${q.nearby}` : ''}</div>
           <div className="rq-meta">
@@ -93,6 +95,7 @@ export default function RequestDetail({ id, role }) {
           <button className="btn sm ghost" style={{ marginTop: 6, marginLeft: -10 }} onClick={() => setWhy(true)}><Info size={13} />Why this priority</button>
           <div className="tiny muted" style={{ fontWeight: 650, marginTop: 12 }}>Residents are told</div>
           <b style={{ fontSize: 17, letterSpacing: '-.01em' }}>{q.status === 'closed' ? 'Fixed' : eta.text}</b>
+          <div className="tiny muted" style={{ marginTop: 2 }}>Promised within {cat.target} day{cat.target === 1 ? '' : 's'}{q.promiseMoved ? ` (+${q.promiseMoved} d, residents told)` : ''}</div>
         </div>
       </div>
 
@@ -108,7 +111,7 @@ export default function RequestDetail({ id, role }) {
       <div className="grid two-col" style={{ '--a': '1.5fr' }}>
         <div className="grid">
           <div className="card">
-            <div className="cardhead"><h3>The loop so far</h3><span className="sub">resident, AI, city staff and crew in one timeline</span></div>
+            <div className="cardhead"><h3>The loop so far</h3><span className="sub">one timeline for all three apps</span></div>
             <div className="lanes"><span className="res"><Smartphone size={12} />Resident</span><span className="ai"><AgentMark size="sm" />PCC agent</span><span className="city"><Building2 size={12} />City staff</span><span className="crew"><HardHat size={12} />Field crew</span></div>
             <div className="loop" style={{ padding: '4px 18px 12px' }}>
               {loop.map((it, i) => {
@@ -149,7 +152,7 @@ export default function RequestDetail({ id, role }) {
                   <tr key={r.id}>
                     <td style={{ width: 70 }}><Photo c={q.category} seed={i} style={{ width: 54, aspectRatio: '1', borderRadius: 10 }} /></td>
                     <td><b className="small">{r.residentName}</b><span className="tiny muted"> · {r.channel} · {ago(r.at, s.now)}</span><div className="small dim" style={{ marginTop: 3 }}>{r.text}</div></td>
-                    <td style={{ width: 96, textAlign: 'right' }}>{reps.length > 1 && canAct && <button className="btn sm ghost" onClick={() => unmerge(q.id, r.id, actor)} title="This report is about a different problem"><Split size={13} />Split</button>}</td>
+                    <td style={{ width: 96, textAlign: 'right' }}>{reps.length > 1 && <button className="btn sm ghost" {...lock('split')} onClick={() => unmerge(q.id, r.id, actor)} title={can('split', m) ? 'This report is about a different problem' : whyNot('split', m)}><Split size={13} />Split</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -163,31 +166,30 @@ export default function RequestDetail({ id, role }) {
           </div>
 
           <div className="card">
-            <div className="cardhead"><Smartphone size={15} /><h3>What residents see</h3><span className="right"><Link to={`/resident/issue/${q.id}`} className="btn sm ghost">Open in app<ArrowRight size={13} /></Link></span></div>
+            <div className="cardhead"><Smartphone size={15} /><h3>What residents see</h3><span className="right"><Link to={`/resident/issue/${q.id}`} className="btn sm ghost">Open the resident app<ArrowRight size={13} /></Link></span></div>
             <div style={{ padding: 16 }}>
               <div className="respreview">
-                <div className="row" style={{ gap: 8 }}><CatIcon c={q.category} size={24} /><b>{cat.label}</b><span className="spacer" /><span className="resst" style={{ color: '#0A66D8', background: 'rgba(10,102,216,.1)' }}>{RES_STATUS[q.status]}</span></div>
+                <div className="row" style={{ gap: 8 }}><CatIcon c={q.category} size={24} /><b>{cat.label}</b><span className="spacer" /><span className="resst" style={{ color: '#0A66D8', background: 'rgba(10,102,216,.1)' }}>{resSay(q)}</span></div>
                 <div className="eta"><Clock3 size={14} />{q.status === 'closed' ? 'Fixed and confirmed' : eta.text}</div>
                 {lastMsg && <div className="msg"><MessageSquare size={12} />{lastMsg.text}</div>}
               </div>
               <div className="tiny muted" style={{ marginTop: 10 }}>{q.reports.length} reporter{q.reports.length === 1 ? '' : 's'}{s.following.includes(q.id) ? ' and followers' : ''} get every change by text or push. Nobody has to call to ask.</div>
-              {canAct && <button className="btn sm" style={{ marginTop: 12 }} onClick={() => setEdit(draft)}><Pencil size={13} />Write an update to residents</button>}
+              <button className="btn sm" style={{ marginTop: 12 }} {...lock('message')} onClick={() => setEdit(draft)}><Pencil size={13} />Edit and send an update</button>
             </div>
           </div>
 
-          {canAct && !['merged'].includes(q.status) && (
+          {!['merged'].includes(q.status) && (
             <div className="card pad">
               <h3 style={{ fontSize: 14.5, marginBottom: 4 }}>Override the AI</h3>
-              <p className="tiny muted" style={{ marginBottom: 12 }}>Every change is logged with your name and can be undone.</p>
+              <p className="tiny muted" style={{ marginBottom: 12 }}>{canAct ? 'Logged with your name. Can be undone.' : whyNot('override', m)}</p>
               <div className="small dim" style={{ marginBottom: 6 }}>Priority</div>
               <div className="seg">
-                {['high', 'medium', 'low'].map(l => <button key={l} className={q.override?.level === l ? 'on' : ''} onClick={() => overridePriority(q.id, l, actor)}>{LEVEL[l]}</button>)}
-                <button className={!q.override ? 'on' : ''} onClick={() => overridePriority(q.id, null, actor)}>AI's choice</button>
+                {['high', 'medium', 'low'].map(l => <button key={l} className={q.override?.level === l ? 'on' : ''} disabled={!canAct} onClick={() => overridePriority(q.id, l, actor)}>{LEVEL[l]}</button>)}
+                <button className={!q.override ? 'on' : ''} disabled={!canAct} onClick={() => overridePriority(q.id, null, actor)}>AI's choice</button>
               </div>
               <div className="col" style={{ gap: 8, marginTop: 14 }}>
-                {['new', 'accepted', 'scheduled'].includes(q.status) && q.status !== 'accepted' && <button className="btn" onClick={() => setSched(true)}><CalendarCheck size={15} />{q.status === 'scheduled' ? 'Change crew or date' : 'Book a crew'}</button>}
-                {['scheduled', 'in_progress'].includes(q.status) && <button className="btn" onClick={() => setFix(true)}><CheckCircle2 size={15} />Mark fixed for the crew</button>}
-                {!['resolved', 'closed'].includes(q.status) && <button className="btn" onClick={() => setRR(true)}><RouteIcon size={15} />Send to another department</button>}
+                {q.status === 'scheduled' && !blocked && <button className="btn" {...lock('assign')} onClick={() => openDrawer(q.id, { action: true, panel: 'assign' })}><CalendarCheck size={15} />Change crew or date</button>}
+                {!['resolved', 'closed', 'review'].includes(q.status) && <button className="btn" {...lock('override')} onClick={() => setRR(true)}><RouteIcon size={15} />Send to another department</button>}
               </div>
             </div>
           )}
@@ -196,17 +198,6 @@ export default function RequestDetail({ id, role }) {
 
       {why && <WhyModal q={q} p={p} onClose={() => setWhy(false)} />}
       {rr && <RerouteModal q={q} onClose={() => setRR(false)} actor={actor} />}
-      {sched && <ScheduleModal q={q} s={s} onClose={() => setSched(false)} actor={actor} />}
-      {fix && (
-        <Modal onClose={() => setFix(false)}>
-          <ModalHead title={`Close out ${q.id}`} sub="Normally the crew does this from the crew app. The after photo and note go to every resident who reported or follows it." onClose={() => setFix(false)} />
-          <div className="mb col" style={{ gap: 12 }}>
-            <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}><Photo c={q.category} label="Before" /><Photo src={(EXTRA.fix?.[q.category] || EXTRA.crew).src} c={q.category} label="After · crew photo" /></div>
-            <div className="field"><label>What the crew did</label><input className="input" defaultValue={FIXNOTE[q.category] || 'Repaired and inspected on site.'} id="fixnote" /></div>
-          </div>
-          <div className="mf"><button className="btn" onClick={() => setFix(false)}>Cancel</button><button className="btn primary" onClick={() => { resolve(q.id, actor, document.getElementById('fixnote').value); setFix(false) }}><CheckCircle2 size={14} />Mark fixed and ask residents</button></div>
-        </Modal>
-      )}
       {edit !== false && (
         <Modal onClose={() => setEdit(false)}>
           <ModalHead icon={<AgentMark />} title="Update to residents" sub="The AI drafted this. Change anything before it goes out." onClose={() => setEdit(false)} />
@@ -229,31 +220,6 @@ function RerouteModal({ q, onClose, actor }) {
         <div className="field"><label>Reason</label><input className="input" placeholder="For example: the tree is on private property" value={note} onChange={e => setNote(e.target.value)} /></div>
       </div>
       <div className="mf"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={() => { reroute(q.id, dept, note, actor); onClose() }}>Send</button></div>
-    </Modal>
-  )
-}
-
-export function ScheduleModal({ q, s, onClose, actor }) {
-  const crews = s.crews.filter(c => c.dept === q.dept)
-  const [crew, setCrew] = useState(q.crew || crews.find(c => c.status === 'available')?.id || crews[0].id)
-  const [when, setWhen] = useState(1)
-  return (
-    <Modal onClose={onClose}>
-      <ModalHead title={`Book a crew for ${q.id}`} sub="The job appears in that crew's app, and residents who reported or follow it get the date automatically." onClose={onClose} />
-      <div className="mb col" style={{ gap: 16 }}>
-        <div className="field"><label>Crew</label>
-          <div className="col" style={{ gap: 6 }}>
-            {crews.map(c => (
-              <button key={c.id} className={`pickrow ${crew === c.id ? 'on' : ''}`} onClick={() => setCrew(c.id)}>
-                <span className="radio" /><span style={{ flex: 1, textAlign: 'left' }}><b className="small">{c.name}</b><span className="tiny muted" style={{ display: 'block' }}>Lead: {c.lead}</span></span>
-                <span className={`pill ${c.status === 'available' ? 'ok' : 'warn'}`}>{c.status === 'available' ? 'Free' : `Busy · ${c.on || 'another job'}`}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="field"><label>When</label><div className="seg">{[[0.3, 'Today'], [1, 'Tomorrow'], [2, 'In 2 days'], [3, 'In 3 days']].map(([v, l]) => <button key={v} className={when === v ? 'on' : ''} onClick={() => setWhen(v)}>{l}</button>)}</div></div>
-      </div>
-      <div className="mf"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={() => { if (q.status === 'new') accept(q.id, actor); schedule(q.id, crew, when, actor); onClose() }}><CalendarCheck size={14} />Book and tell residents</button></div>
     </Modal>
   )
 }

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
 import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, addressOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v11'
+const KEY = 'pcc-state-v12'
 const H = 3600e3, D = 24 * H
 
 let state = load()
@@ -11,7 +11,7 @@ const subs = new Set()
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) { const s = JSON.parse(raw); if (s.version === 7) return { ...s, running: null, toasts: [] } }
+    if (raw) { const s = JSON.parse(raw); if (s.version === 8) return { ...s, running: null, toasts: [] } }
   } catch {}
   return makeSeed()
 }
@@ -109,14 +109,17 @@ function log(s, e) {
   s.feed = s.feed.slice(0, 80)
   return entry
 }
-function toast(s, text, kind = 'agent', link) { s.toasts.push({ id: nextId(s, 'T'), text, kind, link }) }
+function toast(s, text, kind = 'agent', link, undoId) { s.toasts.push({ id: nextId(s, 'T'), text, kind, link, undoId }) }
+export function pushToast(text, kind = 'ok', { link, undoId } = {}) { update(s => toast(s, text, kind, link, undoId), { persist: false }) }
+// the most recent change a given person made that can be undone
+export function lastUndoable(actor, s = state) { return s.audit.find(a => a.actor === actor && a.before && !a.undone)?.id }
 function tl(q, at, text, who = 'agent') { q.timeline.push({ at, text, who }) }
-function notifyResidents(s, q, text) {
+function notifyResidents(s, q, text, from = 'PCC assistant') {
   const followers = new Set(s.reports.filter(r => q.reports.includes(r.id)).map(r => r.residentId))
   if (s.following.includes(q.id)) followers.add(s.priya)
   if (followers.has(s.priya)) {
     s.inbox = s.inbox || []
-    s.inbox.unshift({ id: nextId(s, 'M'), at: s.now, reqId: q.id, text })
+    s.inbox.unshift({ id: nextId(s, 'M'), at: s.now, reqId: q.id, text, from })
   }
   s.stats.notified += followers.size
   return followers.size
@@ -148,6 +151,12 @@ export function follow(id) {
 }
 
 const STEP_MS = 650
+// An open request of the same type close to this spot, if any (what a new report would join).
+export function findDuplicate(category, street, t, s = state) {
+  const A0 = addressOnStreet(street, t)
+  return s.requests.filter(q => isOpen(q) && q.category === category && Math.hypot(q.x - A0.x, q.y - A0.y) < 40)
+    .sort((a, b) => Math.hypot(a.x - A0.x, a.y - A0.y) - Math.hypot(b.x - A0.x, b.y - A0.y))[0] || null
+}
 export function submitReport({ category, street, t, text, channel = 'App', photo = true }) {
   const runId = `RUN-${Date.now()}`
   const A0 = addressOnStreet(street, t), x = A0.x, y = A0.y
@@ -228,8 +237,7 @@ export function decideReview(id, choice, actor = 'Dana Reyes') {
       q.status = 'new'
       tl(q, s.now, `${actor} routed this to ${DEPARTMENTS[choice].name}`, actor)
       log(s, { actor, kind: 'review', text: `${actor} routed ${id} to ${DEPARTMENTS[choice].short}`, why: choice === q.guess ? 'Confirmed the agent\'s suggestion.' : 'Chose the alternative to the agent\'s suggestion. The agent will learn from this correction.', reqId: id, before })
-      const e = log(s, { kind: 'route', text: `Sent ${id} to ${DEPARTMENTS[choice].short} with the reviewer's note`, why: 'Routing confirmed by a person.', reqId: id, tool: 'Work order system' })
-      notifyResidents(s, q, `Your report ${id} is with ${DEPARTMENTS[choice].name}. Estimated time: ${etaOf(q, s).text.toLowerCase()}.`)
+      log(s, { kind: 'route', text: `Sent ${id} to ${DEPARTMENTS[choice].short} with the reviewer's note`, why: 'Routing confirmed by a person.', reqId: id, tool: 'Work order system' })
     } else if (q.reviewKind === 'category') {
       q.category = choice
       q.dept = CATEGORIES[choice].dept
@@ -260,11 +268,11 @@ export function decideReview(id, choice, actor = 'Dana Reyes') {
 export function setWeight(key, val) {
   update(s => { s.rules.weights[key] = val })
 }
-export function commitWeights(prevTop) {
+export function commitWeights(prevTop, actor = 'Dana Reyes') {
   update(s => {
     const top = s.requests.filter(q => ['new', 'accepted'].includes(q.status)).map(q => ({ q, p: priorityOf(q, s) })).sort((a, b) => b.p.score - a.p.score).slice(0, 5).map(x => x.q.id)
     const moved = top.filter(id => !prevTop.includes(id))
-    log(s, { actor: 'Dana Reyes', kind: 'rules', text: 'Dana Reyes changed the priority weights', why: Object.entries(s.rules.weights).map(([k, v]) => `${FACTOR_LABEL[k]} ${v}`).join(', ') })
+    log(s, { actor, kind: 'rules', text: `${actor} changed the priority weights`, why: Object.entries(s.rules.weights).map(([k, v]) => `${FACTOR_LABEL[k]} ${v}`).join(', ') })
     log(s, { kind: 'priority', text: `Re-ranked ${s.requests.filter(isOpen).length} open requests with the new weights`, why: moved.length ? `${moved.join(', ')} moved into the top 5.` : 'The top 5 did not change.', tool: null })
   })
 }
@@ -320,7 +328,6 @@ export function start(id, actor = 'Marcus Lee') {
     q.status = 'in_progress'
     tl(q, s.now, 'Crew on site', actor)
     log(s, { actor, kind: 'start', text: `${actor} marked ${id} in progress`, why: 'Crew on site.', reqId: id, before })
-    notifyResidents(s, q, `A crew is working on ${id} (${q.address}) now.`)
   })
 }
 export function resolve(id, actor = 'Marcus Lee', note = '') {
@@ -342,7 +349,6 @@ export function crewFix(id, actor = 'Public Works crew 2') {
     q.status = 'in_progress'
     tl(q, s.now, `${actor} checked in on site`, actor)
     log(s, { actor, kind: 'start', text: `${actor} checked in at ${q.address}`, why: 'GPS check-in from the crew app.', reqId: id, tool: 'Work order system' })
-    notifyResidents(s, q, `A crew is working on ${id} (${q.address}) right now.`)
     moveClock(s, 55 * 60e3)
   })
   resolve(id, actor)
@@ -370,7 +376,7 @@ export function crewBlock(id, reason, actor = 'Tom Brennan (Public Works crew 2)
     log(s, { actor, kind: 'escalate', text: `${actor} flagged ${id}: ${reason}`, why: 'The crew found something on site that needs a decision. The department was asked to rebook.', reqId: id, tool: 'Crew app', before })
     const n = notifyResidents(s, q, `Update on ${id}: the crew found a bigger problem on site (${reason.toLowerCase()}). The city is rebooking it; new estimate tomorrow.`)
     log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents about the delay on ${id}`, why: 'An honest new date beats silence.', reqId: id, tool: 'SMS / email' })
-    toast(s, `Crew flagged ${id}: ${reason}`, 'warn', `/dept/request/${id}`)
+    toast(s, `Crew flagged ${id}: ${reason}`, 'warn', `/ops/requests/${id}`)
   })
 }
 // Crew app: check in on site. If the job is booked for later, the demo clock jumps to it.
@@ -381,9 +387,7 @@ export function crewCheckIn(id, actor = 'Tom Brennan (Public Works crew 2)') {
     moveClock(s, 20 * 60e3)
     q.status = 'in_progress'
     tl(q, s.now, `${actor} checked in on site`, actor)
-    log(s, { actor, kind: 'start', text: `${actor} checked in at ${q.address}`, why: 'GPS check-in from the crew app.', reqId: id, tool: 'Crew app', before })
-    const n = notifyResidents(s, q, `A crew is working on ${id} (${q.address}) right now.`)
-    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents a crew is on site at ${q.address}`, why: 'Residents hear about every change, so nobody has to call.', reqId: id, tool: 'SMS / email' })
+    log(s, { actor, kind: 'start', text: `${actor} checked in at ${q.address}`, why: 'GPS check-in from the crew app. Residents see it in the app; no extra text is sent.', reqId: id, tool: 'Crew app', before })
   })
 }
 export function crewClose(id, note, actor = 'Tom Brennan (Public Works crew 2)') {
@@ -446,9 +450,115 @@ export function editMessageAndSend(id, text, actor) {
   update(s => {
     const q = req(s, id)
     tl(q, s.now, `${actor} edited and sent the resident update`, actor)
-    const n = notifyResidents(s, q, text)
+    const n = notifyResidents(s, q, text, actor)
     log(s, { actor, kind: 'notify', text: `${actor} sent an edited update to ${n + q.reports.length - 1} residents on ${id}`, why: 'Edited the agent\'s draft before sending.', reqId: id })
   })
+}
+
+// ---------------- staff console actions ----------------
+// Accept (if needed) and book a crew in one step, so one undo puts it all back.
+export function assign(id, crewId, whenDays, actor) {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    const wasNew = q.status === 'new'
+    const crew = s.crews.find(c => c.id === crewId)
+    q.status = 'scheduled'; q.crew = crewId; q.scheduledFor = s.now + whenDays * D
+    q.flags = q.flags.filter(f => f !== 'escalated')
+    crew.status = 'assigned'; crew.on = id
+    const day = whenDays < 0.6 ? 'today' : whenDays < 1.6 ? 'tomorrow' : new Date(q.scheduledFor).toLocaleDateString('en-US', { weekday: 'long' })
+    tl(q, s.now, `${actor} ${wasNew ? 'accepted it and ' : ''}assigned ${crew.name} for ${day}`, actor)
+    log(s, { actor, kind: 'schedule', text: `${actor} ${wasNew ? 'accepted and ' : ''}assigned ${crew.name} to ${id} for ${day}`, why: `Assigned from the staff console${wasNew ? ' straight from the AI\'s queue' : ''}.`, reqId: id, before })
+    const n = notifyResidents(s, q, `Update on ${id} (${q.address}): a ${DEPARTMENTS[q.dept].short} crew is scheduled for ${day}. ${q.reports.length} reports and ${q.upvotes} votes helped move it up.`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents that ${id} is scheduled for ${day}`, why: 'Residents are told when a crew is booked.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// Book the earliest free crew today, because the promise to residents is about to run out.
+export function expedite(id, actor) {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    const crews = s.crews.filter(c => c.dept === q.dept)
+    const crew = crews.find(c => c.status === 'available') || crews[0]
+    q.status = 'scheduled'; q.crew = crew.id; q.scheduledFor = s.now + 3 * H
+    q.flags = q.flags.filter(f => f !== 'escalated')
+    crew.status = 'assigned'; crew.on = id
+    tl(q, s.now, `${actor} expedited it: ${crew.name} today`, actor)
+    log(s, { actor, kind: 'expedite', text: `${actor} expedited ${id}: ${crew.name} today`, why: 'The commitment to residents was about to run out.', reqId: id, before })
+    const n = notifyResidents(s, q, `Update on ${id} (${q.address}): a ${DEPARTMENTS[q.dept].short} crew is scheduled for today.`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents that ${id} is scheduled for today`, why: 'Residents are told when a crew is booked.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// Move the date promised to residents, with an honest message.
+export function changeCommitment(id, days, text, actor) {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    q.createdAt += days * D
+    q.flags = q.flags.filter(f => f !== 'escalated' && f !== 'nudged')
+    q.promiseMoved = (q.promiseMoved || 0) + days
+    tl(q, s.now, `${actor} moved the commitment by ${days} day${days === 1 ? '' : 's'}`, actor)
+    log(s, { actor, kind: 'commit', text: `${actor} moved the commitment on ${id} by ${days} day${days === 1 ? '' : 's'}`, why: text, reqId: id, before })
+    const n = notifyResidents(s, q, text, actor)
+    log(s, { kind: 'notify', text: `Sent the new date for ${id} to ${n + q.reports.length - 1} residents`, why: 'A changed date is always explained to residents.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// After a crew flags a job: rebook it, optionally with another department.
+export function rebook(id, { days, with: other, note }, actor) {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    q.flags = q.flags.filter(f => f !== 'blocked'); const reason = q.blocked; delete q.blocked; delete q.enRoute
+    q.scheduledFor = s.now + days * D
+    if (other) q.coord = other
+    const day = days < 1.6 ? 'tomorrow' : new Date(q.scheduledFor).toLocaleDateString('en-US', { weekday: 'long' })
+    tl(q, s.now, `${actor} rebooked it for ${day}${other ? ` with ${DEPARTMENTS[other].name}` : ''}`, actor)
+    log(s, { actor, kind: 'rebook', text: `${actor} rebooked ${id} for ${day}${other ? ` with ${DEPARTMENTS[other].short}` : ''}`, why: note || reason, reqId: id, before })
+    const n = notifyResidents(s, q, `Update on ${id}: the crew found ${String(reason || 'a problem').toLowerCase()}. ${other ? `${DEPARTMENTS[other].name} has to work on it too, so ` : ''}the repair is now set for ${day}.`)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents the new date and the reason`, why: 'Residents are told when a job is rescheduled, with the reason.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// A dispatcher message to one crew. It shows up in the crew app's Dispatch tab.
+export function sendDispatch(crewId, text, actor) {
+  update(s => {
+    const crew = s.crews.find(c => c.id === crewId)
+    const job = s.requests.find(q => q.crew === crewId && ['scheduled', 'in_progress'].includes(q.status))
+    log(s, { actor, kind: 'send', text: `${actor}: ${text}`, why: `Message to ${crew.name}.`, reqId: job?.id, crew: crewId, tool: 'Crew app' })
+    toast(s, `Sent to ${crew.name}`, 'ok')
+  })
+}
+// ---- demo scenarios ----
+export function simulateBlocked() {
+  const s = state
+  const q = s.requests.find(x => x.crew === 'C-PW2' && x.status === 'scheduled' && !x.flags.includes('blocked'))
+    || s.requests.find(x => x.dept === 'publicworks' && x.status === 'scheduled' && !x.flags.includes('blocked'))
+  if (!q) return null
+  crewBlock(q.id, 'Needs another department: gas line under the patch', `${s.crews.find(c => c.id === q.crew)?.lead || 'Crew lead'} (${s.crews.find(c => c.id === q.crew)?.name || 'crew'})`)
+  return q.id
+}
+export function simulateDeadline() {
+  let id = null
+  update(s => {
+    const q = req(s, 'REQ-1877')?.status === 'accepted' ? req(s, 'REQ-1877') : s.requests.find(x => ['new', 'accepted'].includes(x.status) && x.category !== 'snow')
+    id = q.id
+    q.createdAt = s.now + 4 * H - CATEGORIES[q.category].target * D
+    if (!q.flags.includes('nudged')) q.flags.push('nudged'); q.nudgedAt = s.now - 6 * H
+    tl(q, s.now, `4 hours left on the commitment; ${DEPARTMENTS[q.dept].short} was reminded this morning`)
+    log(s, { kind: 'nudge', text: `${id} has 4 hours left on its commitment and no crew. Told the ${DEPARTMENTS[q.dept].short} supervisor`, why: `${DEPARTMENTS[q.dept].name} was reminded 6 hours ago. The rule: remind once, then put it in front of a person.`, reqId: id, tool: 'Work order system' })
+    s.stats.nudges++
+    toast(s, `${id} is about to miss its commitment`, 'warn', '/ops?tab=overdue')
+  })
+  return id
+}
+export function simulateUnsure() {
+  const open = state.requests.find(q => q.status === 'review')
+  if (open) return open.id
+  let id = null
+  update(s => {
+    id = `REQ-${++s.seq}`
+    const A = addressOnStreet('forbes', 0.62)
+    const rid = `RPT-${++s.seq}`
+    s.reports.push({ id: rid, reqId: id, residentId: s.residents[4].id, residentName: s.residents[4].name, text: 'Water pooling around the tree roots on the sidewalk, roots lifting the pavement', channel: 'App', at: s.now })
+    s.requests.push({ id, category: 'sidewalk', dept: 'publicworks', street: 'forbes', address: A.address, x: Math.round(A.x), y: Math.round(A.y), district: A.district, status: 'review', reviewKind: 'route', guess: 'parks', alt: 'publicworks', confidence: 0.62, reviewNote: 'Tree roots (Parks) lifting the sidewalk (Public Works). Both teams could own it.', reports: [rid], upvotes: 1, downvotes: 0, createdAt: s.now, flags: [], timeline: [], override: null })
+    log(s, { kind: 'review', text: `Asked a person to decide ${id}: Parks or Public Works?`, why: 'Confidence 62% is below the threshold.', reqId: id })
+  })
+  return id
 }
 
 // ---------------- snow ----------------
@@ -499,7 +609,7 @@ export function triggerStorm() {
     log(s, { kind: 'plan', text: `Built a plow plan: ${s.storm.plan.routes.length} routes for ${s.storm.plan.plows} plows`, why: 'Emergency routes and the hospital corridor first, then arterials, then residential streets with the most reports. Within the same class, districts that waited longest this year go first.', tool: 'Fleet tracker' })
     log(s, { kind: 'notify', text: `Posted plow times for every street on the public map`, why: 'Residents can search their street instead of calling 311.', tool: 'Public map' })
     s.stats.merged += total
-    toast(s, 'Snow emergency: agent built a plow plan for 8 plows', 'agent', '/dept/winter')
+    toast(s, 'Snow emergency: agent built a plow plan for 8 plows', 'agent', '/ops/crews/snow')
   })
 }
 
@@ -529,7 +639,7 @@ export function breakPlows(n = 2) {
     })
     ready.slice(-n).forEach(p => log(s, { actor: 'Fleet tracker', kind: 'fleet', text: `${p.id} reported a hydraulic fault`, why: 'Status from the fleet tracker.' }))
     log(s, { kind: 'proposal', text: `Proposed a new plow plan for ${plan.plows} plows; waiting for approval`, why: `Losing ${n} plows pushes ${pushed.length} streets later. Changing every resident's time is a big change, so it needs a person to approve.`, tool: 'Fleet tracker' })
-    toast(s, `${n} plows down. The agent proposed a new route plan.`, 'warn', '/ops/decisions')
+    toast(s, `${n} plows down. The agent proposed a new route plan.`, 'warn', '/ops?tab=approve')
   })
 }
 
@@ -598,7 +708,7 @@ export function advance(hours = 12) {
         q.flags.push('escalated')
         tl(q, s.now, 'Escalated to the city coordination manager')
         log(s, { kind: 'escalate', text: `Escalated ${q.id} to Dana Reyes: still not scheduled after a reminder`, why: 'Second miss. The rule is: remind the department once, then escalate.', reqId: q.id })
-        if (q.id === 'REQ-1877') toast(s, `Agent escalated ${q.id} to the city manager`, 'warn', '/ops/decisions')
+        if (q.id === 'REQ-1877') toast(s, `Agent escalated ${q.id} to operations`, 'warn', '/ops?tab=overdue')
       }
     })
     if (answered) log(s, { kind: 'sync', text: `${answered} departments scheduled late requests after a reminder`, why: 'Most reminders are answered without escalation.', tool: 'Work order system' })
@@ -606,10 +716,48 @@ export function advance(hours = 12) {
 }
 
 // ---------------- undo ----------------
+const ALT_DEPT = { code: 'publicworks', water: 'publicworks', transport: 'publicworks', publicworks: 'transport', sanitation: 'publicworks', parks: 'publicworks' }
+// What undoing an entry will change, shown before anyone confirms.
+export function undoImpact(e, s = state) {
+  const out = []
+  if (e.split) { out.push(`Splits ${e.split.reports.length} report${e.split.reports.length === 1 ? '' : 's'} out of ${e.split.reqId} into separate requests`); out.push('Sends them to Needs a decision, so a person checks each one') }
+  else if (e.unroute) out.push(`Takes ${e.unroute} back from ${DEPARTMENTS[req(s, e.unroute)?.dept]?.name || 'the department'} and asks a person to route it`)
+  else if (e.before?.rulesData) out.push('Restores the previous data rules')
+  else if (Array.isArray(e.before)) {
+    out.push(`Restores ${e.before.map(b => b.id).join(', ')} to how ${e.before.length === 1 ? 'it was' : 'they were'} at ${new Date(e.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`)
+    if (['schedule', 'expedite'].includes(e.kind)) out.push('Removes the crew booking from the crew app')
+    if ((e.created || []).length) out.push(`Removes ${e.created.join(', ')}`)
+  }
+  const reqId = e.split?.reqId || e.unroute || e.reqId
+  const q = reqId && req(s, reqId)
+  if (q && ['schedule', 'expedite', 'commit', 'rebook', 'merge', 'unmerge'].includes(e.kind)) out.push(`Texts ${q.reports.length} resident${q.reports.length === 1 ? '' : 's'} a correction`)
+  out.push('Both the original action and the undo stay in the activity log with names')
+  return out
+}
 export function undo(auditId, actor = 'Dana Reyes') {
   update(s => {
     const e = s.audit.find(a => a.id === auditId)
-    if (!e || e.undone || !e.before) return
+    if (!e || e.undone || !(e.before || e.split || e.unroute)) return
+    if (e.split) {
+      // an AI merge: the merged-in reports go back to being their own requests
+      const q = req(s, e.split.reqId)
+      e.split.reports.forEach(rid => {
+        if (!q || !q.reports.includes(rid)) return
+        const rpt = s.reports.find(r => r.id === rid)
+        const nid = `REQ-${++s.seq}`
+        q.reports = q.reports.filter(r => r !== rid); q.upvotes = Math.max(0, q.upvotes - 1)
+        s.requests.push({ ...structuredClone(q), id: nid, reports: [rid], upvotes: 1, timeline: [{ at: s.now, text: `${actor} split this out of ${q.id}: the AI merge was undone`, who: actor }], status: 'review', reviewKind: 'merge', guess: q.id, alt: 'new', confidence: 0.6, reviewNote: `${actor} undid the AI's merge into ${q.id}. Decide whether it is the same problem.`, createdAt: rpt.at, scheduledFor: undefined, crew: undefined, flags: [] })
+        rpt.reqId = nid
+      })
+      if (q) tl(q, s.now, `${actor} undid the AI merge of ${e.split.reports.length} report${e.split.reports.length === 1 ? '' : 's'}`, actor)
+      e.before = []
+    }
+    if (e.unroute) {
+      // an AI routing: the request goes back to a person to decide
+      const q = req(s, e.unroute)
+      if (q && isOpen(q)) { q.status = 'review'; q.reviewKind = 'route'; q.guess = q.dept; q.alt = ALT_DEPT[q.dept]; q.confidence = 0.6; q.reviewNote = `${actor} undid the AI's routing. ${DEPARTMENTS[q.dept].name} or ${DEPARTMENTS[q.alt].name}?`; tl(q, s.now, `${actor} undid the AI routing; back to a person to decide`, actor) }
+      e.before = []
+    }
     if (e.before.rulesData) { s.rules.data = e.before.rulesData; e.before = [] }
     e.before.forEach(b => { const i = s.requests.findIndex(q => q.id === b.id); if (i >= 0) s.requests[i] = b })
     ;(e.created || []).forEach(id => { s.requests = s.requests.filter(q => q.id !== id) })

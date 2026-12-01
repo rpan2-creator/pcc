@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Sparkles, GitMerge, Route, Bell, Flag, ArrowUpRight, RefreshCcw, ShieldAlert, Snowflake, Map as MapIcon, UserCheck, CalendarCheck, Wrench, CheckCircle2, Undo2, SlidersHorizontal, Truck, Lightbulb, FileCheck2, X, Hand, Split, Send, BrainCircuit, Ban, Construction, LightbulbOff, TrafficCone, TreeDeciduous, Waves, Droplets, Footprints, SprayCan, Trash2, Building2, HardHat, Smartphone, Landmark, Plug, BadgeCheck, RotateCw, Signpost, Car, Toilet, PackageX, Armchair, Building, Thermometer, Volume2, Rat, Check, ClipboardList } from 'lucide-react'
 import { photoFor } from '../data/photos.js'
 import { CATEGORIES, DEPARTMENTS } from '../data/city.js'
@@ -42,7 +43,23 @@ export function Priority({ p, showScore = true }) {
     </span>
   )
 }
-export function Status({ s }) { return <span key={s} className={`pill st st-${s}`}>{STATUS_LABEL[s]}</span> }
+// One request, one record; each app says it in its own words (outline 8.1).
+export function stateKey(q) {
+  if (q.status === 'scheduled' && q.flags?.includes('blocked')) return 'blocked'
+  if (q.status === 'scheduled' && q.enRoute) return 'en_route'
+  return q.status
+}
+export const SAY = {
+  staff: { review: 'Needs a decision', new: 'To accept', accepted: 'Accepted · to assign', scheduled: 'Scheduled', en_route: 'Crew en route', in_progress: 'In progress', blocked: 'Blocked', resolved: 'Fixed · awaiting resident', closed: 'Closed', merged: 'Merged' },
+  crew: { scheduled: 'Ready to go', en_route: 'On the way', in_progress: 'Working', blocked: 'Blocked', resolved: 'Done', closed: 'Done' },
+  res: { review: 'Received', new: 'Received', accepted: 'Received', scheduled: 'Scheduled', en_route: 'Crew on the way', in_progress: 'Being fixed', blocked: 'Rescheduled', resolved: 'Please confirm', closed: 'Resolved', merged: 'Merged' },
+}
+export function resSay(q) {
+  const k = stateKey(q)
+  if (k === 'scheduled' && q.scheduledFor) return `Scheduled ${new Date(q.scheduledFor).toLocaleDateString('en-US', { weekday: 'short' })}`
+  return SAY.res[k]
+}
+export function Status({ s, q }) { const k = q ? stateKey(q) : s; return <span key={k} className={`pill st st-${k}`}>{SAY.staff[k] || STATUS_LABEL[s]}</span> }
 export function Conf({ v }) {
   const pct = Math.round(v * 100)
   const col = pct >= 80 ? 'var(--green)' : pct >= 70 ? 'var(--amber)' : 'var(--red)'
@@ -54,11 +71,11 @@ export function FeedIcon({ kind, size = 14 }) { const I = FEED_ICON[kind] || Spa
 
 export function Modal({ onClose, children, width }) {
   useEffect(() => { const k = e => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
-  return (
+  // rendered at the body so glass panels (which create their own stacking context) never clip it
+  return createPortal(
     <div className="scrim" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={width ? { width } : null}>{children}</div>
-    </div>
-  )
+      <div className="modal" role="dialog" aria-modal="true" style={width ? { width } : null}>{children}</div>
+    </div>, document.body)
 }
 export function ModalHead({ icon, title, sub, onClose }) {
   return (

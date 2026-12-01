@@ -185,9 +185,14 @@ export function makeSeed() {
     ['07:30', 'nudge', 'Reminded Sanitation about REQ-1931 (due tomorrow)', 'Due within 24 hours and not yet scheduled.', null, 'Work order system'],
     ['07:02', 'sync', 'Synced 41 work orders and 14 crew statuses', 'Scheduled sync with the work order system and fleet tracker.', null, 'Fleet tracker'],
   ].map(([t, kind, text, why, reqId, tool], i) => ({ id: `F-${100 + i}`, at: Date.parse(`2026-12-07T${t}:00-05:00`), kind, text, why, reqId, tool, actor: 'agent' }))
+  // the AI's own merges and routings can be undone by a person
+  const r2050 = requests.find(q => q.id === 'REQ-2050'), r2041 = requests.find(q => q.id === 'REQ-2041')
+  feed[0].split = { reqId: 'REQ-2050', reports: r2050.reports.slice(1) }
+  feed[5].split = { reqId: 'REQ-2041', reports: r2041.reports.slice(-1) }
+  feed[1].unroute = 'REQ-2064'; feed[2].unroute = 'REQ-2062'
 
   return {
-    version: 7, now, requests, reports, residents: [...residents, priya], priya: priya.id, crews, plows,
+    version: 8, now, requests, reports, residents: [...residents, priya], priya: priya.id, crews, plows,
     feed, audit: [...dispatch.map(f => ({ ...f, id: 'A' + f.id.slice(1) })), ...feed.map(f => ({ ...f, id: 'A' + f.id.slice(1) }))].sort((a, b) => b.at - a.at), proposals: [], toasts: [],
     rules: { weights: { safety: 35, community: 15, age: 20, resources: 15, equity: 15 }, threshold: 80, equityGap: 1.0, autoMerge: true, autoNotify: true },
     storm: null, stats: { merged: 38, routed: 52, nudges: 6, notified: 71 },

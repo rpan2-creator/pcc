@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ListChecks, Map as MapIcon, CheckCircle2, ChevronLeft, MapPin, Navigation, Camera, Check, ArrowRight, Building2, Smartphone, Radio, MessageSquare, TriangleAlert, ShieldCheck, Truck, Hammer, Timer, Construction, Siren, PackageOpen, Users, Car, Droplets } from 'lucide-react'
+import { Sun, Map as MapIcon, CloudRain, ExternalLink, CheckCircle2, ChevronLeft, MapPin, Navigation, Camera, Check, ArrowRight, Building2, Smartphone, Radio, MessageSquare, TriangleAlert, ShieldCheck, Truck, Hammer, Timer, Construction, Siren, PackageOpen, Users, Car, Droplets } from 'lucide-react'
 import { PhoneLayout } from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
 import { useStore, priorityOf, crewCheckIn, crewClose, crewEnRoute, crewBlock } from '../store.js'
+import { toLL } from '../data/city.js'
 import { EXTRA } from '../data/photos.js'
 import { CATEGORIES, districtName } from '../data/city.js'
 import { Photo, CatIcon, AgentMark, LEVEL } from '../components/ui.jsx'
@@ -39,7 +40,7 @@ export default function Crew({ sub, id }) {
   const mine = s.requests.filter(q => q.crew === crew.id)
   const todo = useMemo(() => routeOf(mine.filter(q => ['scheduled', 'in_progress'].includes(q.status))), [s.requests, crew.id])
   const done = mine.filter(q => ['resolved', 'closed'].includes(q.status)).sort((a, b) => (b.resolvedAt || 0) - (a.resolvedAt || 0))
-  const msgs = s.audit.filter(a => mine.some(q => q.id === a.reqId) && a.kind !== 'notify' && a.actor !== actorOf(crew)).slice(0, 30)
+  const msgs = s.audit.filter(a => (a.crew === crew.id || mine.some(q => q.id === a.reqId)) && a.kind !== 'notify' && a.actor !== actorOf(crew)).slice(0, 30)
   let screen
   if (sub === 'job') screen = <Job s={s} id={id} crew={crew} todo={todo} />
   else if (sub === 'map') screen = <CrewMap s={s} todo={todo} />
@@ -64,7 +65,7 @@ export default function Crew({ sub, id }) {
 
 function CrewTabs({ n, m }) {
   const path = usePath()
-  const tabs = [['/crew', 'Today', ListChecks, n], ['/crew/map', 'Route', MapIcon], ['/crew/messages', 'Dispatch', MessageSquare, m], ['/crew/done', 'Done', CheckCircle2]]
+  const tabs = [['/crew', 'Today', Sun, n], ['/crew/map', 'Route', MapIcon], ['/crew/messages', 'Dispatch', MessageSquare, m], ['/crew/done', 'Done', CheckCircle2]]
   return (
     <nav className="tabbar">
       {tabs.map(([to, l, I, badge]) => {
@@ -86,11 +87,11 @@ function Head({ title, back, sub, right }) {
 }
 
 function stateOf(q) {
-  if (['resolved', 'closed'].includes(q.status)) return { k: 'done', label: q.status === 'closed' ? 'Confirmed' : 'Closed', c: '#2E9B68' }
-  if (q.blocked) return { k: 'blocked', label: 'Flagged', c: '#E5484D' }
-  if (q.status === 'in_progress') return { k: 'site', label: 'On site', c: '#D9822B' }
+  if (['resolved', 'closed'].includes(q.status)) return { k: 'done', label: 'Done', c: '#2E9B68' }
+  if (q.blocked) return { k: 'blocked', label: 'Blocked', c: '#E5484D' }
+  if (q.status === 'in_progress') return { k: 'site', label: 'Working', c: '#D9822B' }
   if (q.enRoute) return { k: 'route', label: 'On the way', c: '#0A84FF' }
-  return { k: 'todo', label: 'Booked', c: '#7C828D' }
+  return { k: 'todo', label: 'Ready to go', c: '#7C828D' }
 }
 
 function Today({ s, crew, todo, done, msgs }) {
@@ -140,8 +141,8 @@ function Today({ s, crew, todo, done, msgs }) {
 
 function NextCard({ s, q, crew }) {
   const p = priorityOf(q, s), st = stateOf(q)
-  const act = st.k === 'site' ? ['Continue the job', () => navigate(`/crew/job/${q.id}`)]
-    : st.k === 'route' ? ["I'm on site", () => { crewCheckIn(q.id, actorOf(crew)); navigate(`/crew/job/${q.id}`) }]
+  const act = st.k === 'site' ? ['Continue', () => navigate(`/crew/job/${q.id}`)]
+    : st.k === 'route' ? ["I've arrived", () => { crewCheckIn(q.id, actorOf(crew)); navigate(`/crew/job/${q.id}`) }]
     : ['Start route', () => crewEnRoute(q.id, 12, actorOf(crew))]
   return (
     <div className="nextjob">
@@ -151,7 +152,7 @@ function NextCard({ s, q, crew }) {
           <div className="nj-k"><span className="jn">1</span>Up next<span className="spacer" /><span className="stp" style={{ color: st.c, background: st.c + '18' }}>{st.label}</span></div>
           <b>{CATEGORIES[q.category].label}</b>
           <div className="tiny muted" style={{ marginTop: 2 }}>{q.address} · {districtName(q.district)}</div>
-          <div className="row tiny" style={{ gap: 10, marginTop: 6 }}><span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span><span className="muted">{q.reports.length} report{q.reports.length === 1 ? "" : "s"}</span></div>
+          <div className="row tiny" style={{ gap: 10, marginTop: 6 }}><span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span><span className="muted">{q.reports.length} report{q.reports.length === 1 ? "" : "s"}</span><span className="muted"><Truck size={11} style={{ verticalAlign: -1 }} /> ~12 min</span></div>
         </div>
       </div>
       <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={act[1]}>{st.k === 'todo' ? <Navigation size={16} /> : st.k === 'route' ? <MapPin size={16} /> : <Hammer size={16} />}{act[0]}</button>
@@ -179,9 +180,10 @@ function JobRow({ q, s, i, prev }) {
 }
 
 const STEPS = [['Drive', Navigation], ['Check in', MapPin], ['Safety', ShieldCheck], ['Fix', Hammer], ['Close', Camera]]
-const SAFETY = [['Cones and signs placed', Construction], ['Vest and gloves on', ShieldCheck], ['Traffic flagger if needed', Siren]]
+const SAFETY = [['Cones and signs placed', Construction], ['Vest and gloves on', ShieldCheck], ['Traffic control in place', Siren], ['Underground lines marked', Droplets]]
 const MATERIALS = { pothole: ['Hot asphalt 0.5 t', 'Cold patch', 'Tack coat'], sidewalk: ['Concrete grinder', 'Cold patch', 'Marking paint'], tree: ['Chainsaw', 'Chipper', 'Cones'], streetlight: ['LED head', 'Photocell', 'Bucket truck'], default: ['Standard kit', 'Cones', 'Marking paint'] }
-const BLOCKS = [['Water leak under the road', Droplets], ['Needs a bigger crew', Users], ['Needs parts or equipment', PackageOpen], ['Blocked by parked cars', Car]]
+const BLOCKS = [['Missing materials', PackageOpen], ['Needs another department: gas or water line under the patch', Building2], ['A vehicle is in the way', Car], ['Weather', CloudRain], ['Worse than reported', TriangleAlert]]
+const SHORT = r => r.startsWith('Needs another department') ? 'Needs another department' : r
 
 function Job({ s, id, crew, todo }) {
   const q = s.requests.find(x => x.id === id)
@@ -190,6 +192,9 @@ function Job({ s, id, crew, todo }) {
   const [mats, setMats] = useState([])
   const [note, setNote] = useState(q ? FIXNOTE[q.category] || 'Repaired and inspected on site.' : '')
   const [blockOpen, setBlockOpen] = useState(false)
+  const [blockShot, setBlockShot] = useState(false)
+  const [celebrate, setCelebrate] = useState(false)
+  const [whyOpen, setWhyOpen] = useState(false)
   if (!q) return <><Head title="Job" back="/crew" /><div className="lcard" style={{ margin: 16 }}>This job is no longer on your route.</div></>
   const p = priorityOf(q, s), st = stateOf(q)
   const reps = s.reports.filter(r => q.reports.includes(r.id)).sort((a, b) => b.at - a.at)
@@ -212,10 +217,11 @@ function Job({ s, id, crew, todo }) {
           </div>
         )}
 
-        <div className="lcard ai">
-          <div className="row tiny" style={{ gap: 6, fontWeight: 700 }}><AgentMark size="sm" />Why it's on your route</div>
+        <button className="lcard ai whycard" onClick={() => setWhyOpen(o => !o)} aria-expanded={whyOpen}>
+          <div className="row tiny" style={{ gap: 6, fontWeight: 700 }}><AgentMark size="sm" />Why it's on your route<span className="spacer" /><ChevronDownIcon open={whyOpen} /></div>
           <div className="whychips">{top.map(f => <span key={f.note}>{f.note}</span>)}<span>{q.reports.length} reports · {q.upvotes} votes</span></div>
-        </div>
+          {whyOpen && <div className="tiny" style={{ marginTop: 8, lineHeight: 1.5, textAlign: 'left', color: '#4C515B' }}>Priority {p.score}/100 ({LEVEL[p.level].toLowerCase()}). {p.factors.slice().sort((a, b) => b.contrib - a.contrib).map(f => `${f.label}: ${f.note}`).join('. ')}.</div>}
+        </button>
 
         {q.blocked && st.k !== 'done' && (
           <div className="lcard warnc"><TriangleAlert size={16} /><div><b className="small">Flagged: {q.blocked}</b><div className="tiny" style={{ marginTop: 2 }}>Public Works is rebooking it. Residents were told.</div></div></div>
@@ -223,20 +229,24 @@ function Job({ s, id, crew, todo }) {
 
         {st.k === 'todo' && !q.blocked && (
           <div className="actcard">
-            <div className="row" style={{ gap: 10 }}><span className="stepic"><Navigation size={16} /></span><div style={{ flex: 1 }}><b className="small">Start the route</b><div className="tiny muted">Residents get "a crew is on the way".</div></div></div>
-            <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={() => crewEnRoute(q.id, 12, actorOf(crew))}><Navigation size={16} />Start route · 12 min</button>
-            <button className="lbtn block" style={{ marginTop: 8 }} onClick={() => crewCheckIn(q.id, actorOf(crew))}><MapPin size={15} />I'm already here</button>
+            <div className="row" style={{ gap: 10 }}><span className="stepic"><Navigation size={16} /></span><div style={{ flex: 1 }}><b className="small">Drive</b><div className="tiny muted">Residents get "a crew is on the way".</div></div><button className="cantbtn" onClick={() => setBlockOpen(true)}><TriangleAlert size={12} />Can't finish</button></div>
+            <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={() => crewEnRoute(q.id, 12, actorOf(crew))}><Navigation size={16} />I'm on my way · about 12 min</button>
+            <div className="row" style={{ gap: 8, marginTop: 8 }}>
+              <a className="lbtn" style={{ flex: 1 }} href={`https://www.google.com/maps/dir/?api=1&destination=${toLL(q.x, q.y).reverse().join(',')}`} target="_blank" rel="noreferrer"><ExternalLink size={14} />Navigate</a>
+              <button className="lbtn" style={{ flex: 1 }} onClick={() => crewCheckIn(q.id, actorOf(crew))}><MapPin size={15} />Already here</button>
+            </div>
           </div>
         )}
         {st.k === 'route' && (
           <div className="actcard">
-            <div className="row" style={{ gap: 10 }}><span className="stepic"><Truck size={16} /></span><div style={{ flex: 1 }}><b className="small">On the way</b><div className="tiny muted">Started {time(q.enRoute)} · residents were told</div></div></div>
-            <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={() => crewCheckIn(q.id, actorOf(crew))}><MapPin size={16} />I'm on site</button>
+            <div className="row" style={{ gap: 10 }}><span className="stepic"><Truck size={16} /></span><div style={{ flex: 1 }}><b className="small">Check in</b><div className="tiny muted">On the way since {time(q.enRoute)} · residents were told</div></div><button className="cantbtn" onClick={() => setBlockOpen(true)}><TriangleAlert size={12} />Can't finish</button></div>
+            <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={() => crewCheckIn(q.id, actorOf(crew))}><MapPin size={16} />I've arrived</button>
+            <div className="tiny muted" style={{ textAlign: 'center', marginTop: 6 }}>Records the time and your location.</div>
           </div>
         )}
         {st.k === 'site' && (
           <div className="actcard">
-            <div className="tiny" style={{ color: '#D9822B', fontWeight: 750, marginBottom: 10 }}><Timer size={12} style={{ verticalAlign: -2 }} /> On site since {time(q.timeline.filter(t => /checked in/.test(t.text)).slice(-1)[0]?.at || s.now)}</div>
+            <div className="row" style={{ marginBottom: 10 }}><div className="tiny" style={{ color: '#D9822B', fontWeight: 750, flex: 1 }}><Timer size={12} style={{ verticalAlign: -2 }} /> On site since {time(q.timeline.filter(t => /checked in/.test(t.text)).slice(-1)[0]?.at || s.now)}</div><button className="cantbtn" onClick={() => setBlockOpen(true)}><TriangleAlert size={12} />Can't finish</button></div>
             <div className="tiny muted" style={{ fontWeight: 700, marginBottom: 6 }}>Safety first</div>
             {SAFETY.map(([l, I]) => (
               <button key={l} className={`checkrow ${safe.includes(l) ? 'on' : ''}`} onClick={() => setSafe(v => v.includes(l) ? v.filter(x => x !== l) : [...v, l])}><span className="cb">{safe.includes(l) && <Check size={13} strokeWidth={3} />}</span><I size={15} />{l}</button>
@@ -250,9 +260,8 @@ function Job({ s, id, crew, todo }) {
               <div className="tiny muted" style={{ fontWeight: 700, margin: '14px 0 6px' }}>Used</div>
               <div className="chipsrow">{(MATERIALS[q.category] || MATERIALS.default).map(m => <button key={m} className={`fchip ${mats.includes(m) ? 'on' : ''}`} onClick={() => setMats(v => v.includes(m) ? v.filter(x => x !== m) : [...v, m])}>{m}</button>)}</div>
               <textarea className="linput" style={{ minHeight: 58, resize: 'none', marginTop: 10 }} value={note} onChange={e => setNote(e.target.value)} aria-label="What you did" />
-              <button className="lbtn green block" style={{ marginTop: 12, height: 48 }} disabled={!shot || safe.length < SAFETY.length} onClick={() => crewClose(q.id, note + (mats.length ? ` Used: ${mats.join(', ')}.` : ''), actorOf(crew))}><Check size={16} />{shot ? 'Close job and tell residents' : 'Add the after photo to close'}</button>
+              <button className="lbtn primary green block" style={{ marginTop: 12, height: 48 }} disabled={!shot || safe.length < SAFETY.length} onClick={() => { crewClose(q.id, note + (mats.length ? ` Used: ${mats.join(', ')}.` : ''), actorOf(crew)); setCelebrate(true); setTimeout(() => navigate('/crew'), 1500) }}><Check size={16} />{shot ? 'Close and notify residents' : 'Add the after photo to close'}</button>
             </div>
-            <button className="linkbtn" style={{ marginTop: 10, color: '#E5484D' }} onClick={() => setBlockOpen(true)}><TriangleAlert size={13} />Can't finish this job</button>
           </div>
         )}
         {st.k === 'done' && (
@@ -273,19 +282,23 @@ function Job({ s, id, crew, todo }) {
         ))}
       </div>
 
+      {celebrate && <div className="donefx" aria-live="polite"><span><Check size={34} strokeWidth={3} /></span><b>Closed. Residents notified.</b></div>}
       {blockOpen && (
         <div className="sheet-scrim" onClick={() => setBlockOpen(false)}>
           <div className="sheet" onClick={e => e.stopPropagation()}>
             <i className="grab" />
             <b style={{ fontSize: 16 }}>What's stopping the fix?</b>
-            <p className="tiny muted" style={{ margin: '4px 0 12px' }}>Public Works gets this right away and rebooks. Residents get an honest new date.</p>
-            {BLOCKS.map(([l, I]) => <button key={l} className="checkrow" onClick={() => { crewBlock(q.id, l, actorOf(crew)); setBlockOpen(false) }}><I size={16} />{l}<ArrowRight size={14} style={{ marginLeft: 'auto', opacity: .5 }} /></button>)}
+            <p className="tiny muted" style={{ margin: '4px 0 12px' }}>The staff inbox gets this right away. Residents get an honest new date.</p>
+            {BLOCKS.map(([l, I]) => <button key={l} className="checkrow" onClick={() => { crewBlock(q.id, SHORT(l) === l ? l : 'Needs another department: gas line under the patch', actorOf(crew)); setBlockOpen(false) }}><I size={16} />{SHORT(l)}<ArrowRight size={14} style={{ marginLeft: 'auto', opacity: .5 }} /></button>)}
+            <button className={`lbtn block ${blockShot ? 'on' : ''}`} style={{ marginTop: 8 }} onClick={() => setBlockShot(v => !v)}><Camera size={15} />{blockShot ? 'Photo added' : 'Add a photo (optional)'}</button>
           </div>
         </div>
       )}
     </>
   )
 }
+
+function ChevronDownIcon({ open }) { return <ArrowRight size={13} style={{ transform: open ? 'rotate(-90deg)' : 'rotate(90deg)', transition: 'transform .2s', opacity: .6 }} /> }
 
 function CrewMap({ s, todo }) {
   const stops = Object.fromEntries(todo.map((q, i) => [q.id, i + 1]))
@@ -343,7 +356,7 @@ function LiveLink({ s, q }) {
   return (
     <div className="card">
       <div className="cardhead"><Radio size={15} /><h3>Synced live</h3><span className="right tiny muted">{q.id}</span></div>
-      <Link to={`/dept/request/${q.id}`} className="notif">
+      <Link to={`/ops/requests/${q.id}`} className="notif">
         <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><Building2 size={13} />Staff console · Public Works</div>
         <div className="small" style={{ color: 'var(--tx2)', lineHeight: 1.5 }}>{lastLog ? lastLog.text : 'Waiting for the first action'}</div>
       </Link>
