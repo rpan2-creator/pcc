@@ -1,85 +1,42 @@
-// Riverton: a fictional city used for the PCC demo. Nothing here is real data.
 
-export const MAP_W = 1000
-export const MAP_H = 620
+// PCC is set in Pittsburgh, PA. Street geometry and address points come from
+// OpenStreetMap (see pgh-raw.js). Requests, residents and crews are demo data.
+import { STREET_DATA, DISTRICT_CENTERS } from './pgh-raw.js'
 
-// River centre line, west to east
-export const RIVER = [[0, 262], [180, 284], [360, 296], [520, 300], [700, 326], [860, 340], [1000, 352]]
+export const CITY = { name: 'Pittsburgh', state: 'PA', center: [-79.965, 40.447] }
 
-export function riverY(x) {
-  for (let i = 0; i < RIVER.length - 1; i++) {
-    const [x1, y1] = RIVER[i], [x2, y2] = RIVER[i + 1]
-    if (x >= x1 && x <= x2) return y1 + ((x - x1) / (x2 - x1)) * (y2 - y1)
-  }
-  return RIVER[RIVER.length - 1][1]
-}
+// plan units: 1 unit = 4.2 m, origin chosen so the city core sits around (500, 310)
+const LAT0 = 40.445, LON0 = -79.96, M = 4.2
+const KLAT = M / 111320, KLON = M / (111320 * Math.cos((LAT0 * Math.PI) / 180))
+export const toLL = (x, y) => [+(LON0 + (x - 500) * KLON).toFixed(6), +(LAT0 - (y - 310) * KLAT).toFixed(6)]
+export const fromLL = ([lon, lat]) => [500 + (lon - LON0) / KLON, 310 - (lat - LAT0) / KLAT]
+const unpack = s => { const [a, b] = s.split(',').map(Number); return [(a - 8000000) / 1e5, (b + 4040000) / 1e5] }
 
-export const DISTRICTS = [
-  { id: 'northgate', name: 'Northgate', n: 1, x0: 0, x1: 380, north: true, label: [150, 40] },
-  { id: 'downtown', name: 'Downtown', n: 2, x0: 380, x1: 660, north: true, label: [520, 40] },
-  { id: 'eastfield', name: 'Eastfield', n: 3, x0: 660, x1: 1000, north: true, label: [860, 40] },
-  { id: 'westbrook', name: 'Westbrook', n: 4, x0: 0, x1: 330, north: false, label: [150, 600] },
-  { id: 'riverside', name: 'Riverside', n: 5, x0: 330, x1: 660, north: false, label: [470, 600] },
-  { id: 'southport', name: 'Southport', n: 6, x0: 660, x1: 1000, north: false, label: [860, 600] },
-]
-
-export function districtPolygon(d) {
-  const pts = []
-  const step = 20
-  if (d.north) {
-    pts.push([d.x0, 0], [d.x1, 0])
-    for (let x = d.x1; x >= d.x0; x -= step) pts.push([x, riverY(x) - 14])
-    pts.push([d.x0, riverY(d.x0) - 14])
-  } else {
-    for (let x = d.x0; x <= d.x1; x += step) pts.push([x, riverY(x) + 14])
-    pts.push([d.x1, riverY(d.x1) + 14], [d.x1, MAP_H], [d.x0, MAP_H])
-  }
-  return pts.map(p => p.join(',')).join(' ')
-}
-
-export function districtAt(x, y) {
-  const north = y < riverY(x)
-  const d = DISTRICTS.find(d => d.north === north && x >= d.x0 && x < d.x1)
-  return d ? d.id : north ? 'eastfield' : 'southport'
-}
-
+const NAMES = { northside: 'North Side', downtown: 'Downtown', mtwash: 'Mount Washington', brookline: 'Brookline', strip: 'Strip District', hill: 'Hill District', southside: 'South Side', lawrenceville: 'Lawrenceville', oakland: 'Oakland', bloomfield: 'Bloomfield', highland: 'Highland Park', shadyside: 'Shadyside', greenfield: 'Greenfield', eastliberty: 'East Liberty', squirrelhill: 'Squirrel Hill', homewood: 'Homewood', pointbreeze: 'Point Breeze' }
+export const DISTRICTS = DISTRICT_CENTERS.split(' ').map((e, i) => { const [id, c] = e.split(':'); const ll = unpack(c); const [x, y] = fromLL(ll); return { id, name: NAMES[id], n: i + 1, ll, x, y } })
+export function districtAt(x, y) { let best = DISTRICTS[0], bd = Infinity; for (const d of DISTRICTS) { const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = d } } return best.id }
 export const districtName = id => DISTRICTS.find(d => d.id === id)?.name ?? id
 
-// Streets. kind: emergency | arterial | residential
-export const STREETS = [
-  { id: 'hillcrest', name: 'Hillcrest Dr', kind: 'residential', pts: [[20, 78], [640, 70]] },
-  { id: 'northgate-ave', name: 'Northgate Ave', kind: 'arterial', pts: [[0, 150], [1000, 150]] },
-  { id: 'main', name: 'Main St', kind: 'emergency', pts: [[300, 218], [1000, 230]] },
-  { id: 'river-rd', name: 'River Rd', kind: 'emergency', pts: [[0, 300], [360, 318], [700, 350], [1000, 376]] },
-  { id: 'elm', name: 'Elm St', kind: 'residential', pts: [[60, 430], [960, 430]] },
-  { id: 'harbor', name: 'Harbor Way', kind: 'arterial', pts: [[0, 505], [1000, 505]] },
-  { id: 'southport-blvd', name: 'Southport Blvd', kind: 'residential', pts: [[640, 575], [1000, 575]] },
-  { id: 'cedar', name: 'Cedar Ln', kind: 'residential', pts: [[30, 560], [330, 560]] },
-  { id: 'first', name: '1st Ave', kind: 'residential', pts: [[120, 20], [120, 610]] },
-  { id: 'oak', name: 'Oak Ave', kind: 'arterial', pts: [[262, 0], [262, 620]] },
-  { id: 'lincoln', name: 'Lincoln Ave', kind: 'arterial', pts: [[402, 0], [402, 280]] },
-  { id: 'washington', name: 'Washington Blvd', kind: 'emergency', pts: [[540, 0], [540, 620]] },
-  { id: 'maple', name: 'Maple St', kind: 'residential', pts: [[690, 360], [690, 620]] },
-  { id: 'college', name: 'College Ave', kind: 'arterial', pts: [[830, 0], [830, 620]] },
-  { id: 'pine', name: 'Pine St', kind: 'residential', pts: [[940, 20], [940, 330]] },
-  { id: 'birch', name: 'Birch Ct', kind: 'residential', pts: [[300, 470], [300, 600]] },
-]
+const slug = n => n.toLowerCase().replace(/^(n|e) /, '').replace(/ (ave|st|blvd|rd)$/, '').replace(/[^a-z]+/g, '')
+const KIND = { primary: 'emergency', secondary: 'arterial', tertiary: 'arterial', minor: 'residential' }
+// kind: emergency | arterial | residential (plow priority)
+export const STREETS = STREET_DATA.split('\n').map(line => {
+  const [name, cls, parts, addrs] = line.split('|')
+  const ll = parts.split(';').map(p => p.split(' ').map(unpack))
+  const addresses = addrs.split(' ').map(a => { const [lx, ly, num, district] = a.split(','); const p = unpack(lx + ',' + ly); const [x, y] = fromLL(p); return { ll: p, x, y, num: +num, district } })
+  let id = slug(name); if (id === 'brookline') id = 'brooklineblvd'
+  const kind = ['forbes', 'fifth', 'penn', 'liberty', 'carson', 'baum'].includes(id) ? 'emergency' : ['centre', 'butler', 'murray', 'shady', 'negley'].includes(id) ? 'arterial' : KIND[cls]
+  return { id, name, kind, ll, addresses }
+})
 
-export const BRIDGES = [262, 540, 830]
-
-export const LANDMARKS = [
-  { id: 'hospital', name: 'Riverton General Hospital', short: 'Hospital', x: 566, y: 112, kind: 'hospital' },
-  { id: 'school1', name: 'Riverside Elementary', short: 'School', x: 470, y: 452, kind: 'school' },
-  { id: 'school2', name: 'Westbrook Middle School', short: 'School', x: 150, y: 470, kind: 'school' },
-  { id: 'cityhall', name: 'City Hall', short: 'City Hall', x: 610, y: 200, kind: 'civic' },
-  { id: 'firestation', name: 'Fire Station 3', short: 'Fire', x: 860, y: 470, kind: 'fire' },
-]
-
-export const PARKS = [
-  { name: 'Hillcrest Park', pts: '40,100 200,96 214,130 60,134' },
-  { name: 'Riverfront Green', pts: '600,360 760,378 752,410 596,394' },
-  { name: 'Southport Commons', pts: '880,520 980,520 980,560 880,560' },
-]
+// A real address on a street: t in [0, 1) picks one of its address points.
+export function addressOnStreet(streetId, t) {
+  const s = STREETS.find(s => s.id === streetId) || STREETS[0]
+  const a = s.addresses[Math.min(s.addresses.length - 1, Math.floor(t * s.addresses.length))]
+  return { x: a.x, y: a.y, num: a.num, district: a.district, address: `${a.num} ${s.name}`, street: s.id }
+}
+export function pointOnStreet(streetId, t) { const a = addressOnStreet(streetId, t); return [a.x, a.y] }
+export const streetName = id => STREETS.find(s => s.id === id)?.name ?? id
 
 export const DOMAINS = {
   streets: { label: 'Streets & sidewalks', color: 'var(--tx3)' },
@@ -121,22 +78,4 @@ export const DEPARTMENTS = {
   sanitation: { name: 'Sanitation', short: 'Sanitation', crews: 2 },
   parks: { name: 'Parks & Forestry', short: 'Parks', crews: 2 },
   code: { name: 'Code Enforcement', short: 'Code Enforcement', crews: 2 },
-}
-
-export function pointOnStreet(streetId, t) {
-  const s = STREETS.find(s => s.id === streetId)
-  const segs = []
-  let total = 0
-  for (let i = 0; i < s.pts.length - 1; i++) {
-    const [x1, y1] = s.pts[i], [x2, y2] = s.pts[i + 1]
-    const len = Math.hypot(x2 - x1, y2 - y1)
-    segs.push({ x1, y1, x2, y2, len }); total += len
-  }
-  let d = t * total
-  for (const g of segs) {
-    if (d <= g.len) return [g.x1 + (g.x2 - g.x1) * (d / g.len), g.y1 + (g.y2 - g.y1) * (d / g.len)]
-    d -= g.len
-  }
-  const last = segs[segs.length - 1]
-  return [last.x2, last.y2]
 }

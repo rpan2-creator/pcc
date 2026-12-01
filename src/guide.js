@@ -3,7 +3,7 @@ import { navigate } from './router.jsx'
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
-export const PRIYA_REPORT = { category: 'pothole', street: 'elm', t: 0.475, text: 'Huge pothole in front of 418 Elm St. My tire hit it this morning and kids walk around it to get to school.' }
+export const PRIYA_REPORT = { category: 'pothole', street: 'murray', t: 0.36, text: 'Huge pothole on Murray Ave near the bus stop. My tire hit it this morning and kids walk around it to get to school.' }
 
 // who: which portal and person the presenter is in for this step
 export const GUIDE = [

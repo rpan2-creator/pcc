@@ -1,4 +1,4 @@
-import { STREETS, CATEGORIES, pointOnStreet, districtAt } from './city.js'
+import { STREETS, CATEGORIES, addressOnStreet } from './city.js'
 
 export const START = Date.parse('2026-12-07T09:12:00-05:00')
 const H = 3600e3, D = 24 * H
@@ -58,7 +58,7 @@ export function makeSeed() {
   for (let i = 0; i < 150; i++) {
     const cat = pickCat()
     const street = pick(STREETS)
-    const [x, y] = pointOnStreet(street.id, 0.08 + r() * 0.84)
+    const A = addressOnStreet(street.id, r())
     const nReports = r() < 0.55 ? 1 : 1 + Math.floor(r() * r() * 9)
     const age = Math.min((0.1 + r() * r() * 11) * D, CATEGORIES[cat].target * (r() < 0.2 ? 1.8 : 0.8) * D)
     const id = nextReq()
@@ -69,10 +69,9 @@ export function makeSeed() {
       ids.push(rid)
       reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: pick(TEXTS[cat]), channel: r() < 0.7 ? 'App' : r() < 0.7 ? 'Phone (311)' : r() < 0.6 ? 'Web' : 'Paper mail', at: now - age + k * (age / (nReports + 1)) })
     }
-    const num = 100 + Math.floor(r() * 1800)
     requests.push({
       id, category: cat, dept: CATEGORIES[cat].dept, street: street.id,
-      address: `${num - (num % 2)} ${street.name}`, x: Math.round(x), y: Math.round(y), district: districtAt(x, y),
+      address: A.address, x: Math.round(A.x), y: Math.round(A.y), district: A.district,
       status: pick(statuses), reports: ids, upvotes: Math.floor(nReports * (1 + r() * 3) + r() * 4), downvotes: r() < 0.15 ? 1 + Math.floor(r() * 3) : 0,
       createdAt: now - age, confidence: 0.84 + r() * 0.15, flags: [], timeline: [], override: null,
     })
@@ -85,13 +84,13 @@ export function makeSeed() {
   for (let i = 0; i < 40; i++) {
     const cat = pickCat()
     const street = pick(STREETS)
-    const [x, y] = pointOnStreet(street.id, 0.1 + r() * 0.8)
+    const A = addressOnStreet(street.id, r())
     const id = nextReq()
     const rid = `RPT-${rptN++}`
     const res = pick(residents)
     const age = (2 + r() * 12) * D
     reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: pick(TEXTS[cat]), channel: 'App', at: now - age })
-    requests.push({ id, category: cat, dept: CATEGORIES[cat].dept, street: street.id, address: `${200 + Math.floor(r() * 1500)} ${street.name}`, x: Math.round(x), y: Math.round(y), district: districtAt(x, y), status: 'closed', reports: [rid], upvotes: 1 + Math.floor(r() * 6), downvotes: 0, createdAt: now - age, closedAt: now - age + CATEGORIES[cat].target * (0.4 + r() * 0.8) * D, confidence: 0.93, flags: [], timeline: [], override: null })
+    requests.push({ id, category: cat, dept: CATEGORIES[cat].dept, street: street.id, address: A.address, x: Math.round(A.x), y: Math.round(A.y), district: A.district, status: 'closed', reports: [rid], upvotes: 1 + Math.floor(r() * 6), downvotes: 0, createdAt: now - age, closedAt: now - age + CATEGORIES[cat].target * (0.4 + r() * 0.8) * D, confidence: 0.93, flags: [], timeline: [], override: null })
   }
 
   const hero = (o) => {
@@ -103,35 +102,35 @@ export function makeSeed() {
       ids.push(rid)
       reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: t, channel: k % 3 === 2 ? 'Phone (311)' : 'App', at: o.createdAt + k * 5 * H })
     })
-    const [x, y] = pointOnStreet(o.street, o.t)
-    const req = { flags: [], timeline: [], override: null, confidence: 0.93, upvotes: 0, downvotes: 0, ...o, x: Math.round(x), y: Math.round(y), district: districtAt(x, y), reports: ids, dept: CATEGORIES[o.category].dept }
+    const A = addressOnStreet(o.street, o.t)
+    const req = { flags: [], timeline: [], override: null, confidence: 0.93, upvotes: 0, downvotes: 0, address: A.address, ...o, x: Math.round(A.x), y: Math.round(A.y), district: A.district, reports: ids, dept: CATEGORIES[o.category].dept }
     delete req.reps; delete req.t
     requests.push(req)
     return req
   }
 
-  hero({ id: 'REQ-2041', category: 'pothole', street: 'elm', t: 0.47, address: '412 Elm St', status: 'new', upvotes: 22, createdAt: now - 4 * D - 3 * H,
-    nearby: 'Riverside Elementary (school bus route)', confidence: 0.97,
-    reps: ['Deep pothole in front of 412 Elm, right by the school crossing', 'Pothole on Elm near the school, kids walk around it into the road', 'Huge hole outside 412 Elm St', 'Elm St pothole getting worse, water inside it now', 'Big pothole Elm St / school', 'Same pothole as last week on Elm, still there'] })
-  hero({ id: 'REQ-1877', category: 'tree', street: 'cedar', t: 0.55, address: '188 Cedar Ln', status: 'accepted', upvotes: 9, createdAt: now - 1.6 * D,
-    reps: ['Large branch down across the sidewalk on Cedar', 'Tree limb blocking half the sidewalk, people walking in the street'] })
-  hero({ id: 'REQ-2050', category: 'signal', street: 'washington', t: 0.16, address: 'Washington Blvd & Northgate Ave', status: 'in_progress', upvotes: 31, createdAt: now - 5 * H, nearby: 'Hospital corridor',
-    reps: ['Traffic signal dark at Washington and Northgate', 'Signal out by the hospital, police directing traffic', 'Lights not working at Washington/Northgate'] })
-  hero({ id: 'REQ-2062', category: 'leak', street: 'harbor', t: 0.76, address: '930 Harbor Way', status: 'scheduled', upvotes: 14, createdAt: now - 20 * H, scheduledFor: now + 4 * H, crew: 'C-W1',
-    reps: ['Water bubbling up from the street on Harbor Way', 'Gutter running with clean water for hours'] })
-  hero({ id: 'REQ-2064', category: 'heat', street: 'maple', t: 0.6, address: '1210 Maple St, Apt 3B', status: 'new', upvotes: 4, createdAt: now - 9 * H,
+  hero({ id: 'REQ-2041', category: 'pothole', street: 'murray', t: 0.3, address: '1900 Murray Ave', status: 'new', upvotes: 22, createdAt: now - 4 * D - 3 * H,
+    nearby: 'a school bus stop', confidence: 0.97,
+    reps: ['Deep pothole in front of 1900 Murray, right by the school bus stop', 'Pothole on Murray near the bus stop, kids walk around it into the road', 'Huge hole outside 1900 Murray Ave', 'Murray Ave pothole getting worse, water inside it now', 'Big pothole Elm St / school', 'Same pothole as last week on Elm, still there'] })
+  hero({ id: 'REQ-1877', category: 'tree', street: 'shady', t: 0.58, address: '2282 Shady Ave', status: 'accepted', upvotes: 9, createdAt: now - 1.6 * D,
+    reps: ['Large branch down across the sidewalk on Shady Ave', 'Tree limb blocking half the sidewalk, people walking in the street'] })
+  hero({ id: 'REQ-2050', category: 'signal', street: 'baum', t: 0.8, address: 'Baum Blvd & S Negley Ave', status: 'in_progress', upvotes: 31, createdAt: now - 5 * H, nearby: 'the UPMC Shadyside hospital corridor',
+    reps: ['Traffic signal dark at Baum and Negley', 'Signal out by UPMC Shadyside, police directing traffic', 'Lights not working at Baum/Negley'] })
+  hero({ id: 'REQ-2062', category: 'leak', street: 'liberty', t: 0.44, address: '4753 Liberty Ave', status: 'scheduled', upvotes: 14, createdAt: now - 20 * H, scheduledFor: now + 4 * H, crew: 'C-W1',
+    reps: ['Water bubbling up from the street on Liberty Ave', 'Gutter running with clean water for hours'] })
+  hero({ id: 'REQ-2064', category: 'heat', street: 'atwood', t: 0.68, address: '370 Atwood St, Apt 3B', status: 'new', upvotes: 4, createdAt: now - 9 * H,
     reps: ['No heat in our apartment for two days, landlord not answering', 'Same building, no heat on the 2nd floor either'] })
-  hero({ id: 'REQ-2066', category: 'dumping', street: 'birch', t: 0.5, address: 'Alley behind 40 Birch Ct', status: 'new', upvotes: 7, createdAt: now - 26 * H,
+  hero({ id: 'REQ-2066', category: 'dumping', street: 'carson', t: 0.3, address: 'Alley behind 1312 E Carson St', status: 'new', upvotes: 7, createdAt: now - 26 * H,
     reps: ['Someone dumped a mattress and old furniture in the alley', 'Mattress and couch still in the alley, blocking the garage'] })
 
   // the agent was unsure about these, so a person decides
   const review = [
-    hero({ id: 'REQ-2056', category: 'flood', street: 'cedar', t: 0.2, address: '64 Cedar Ln', status: 'review', upvotes: 3, createdAt: now - 7 * H, confidence: 0.62,
+    hero({ id: 'REQ-2056', category: 'flood', street: 'greenfield', t: 0.24, address: '538 Greenfield Ave', status: 'review', upvotes: 3, createdAt: now - 7 * H, confidence: 0.62,
       reps: ['Big branch fell into the storm drain, water backing up onto the road'] }),
-    hero({ id: 'REQ-2058', category: 'streetlight', street: 'college', t: 0.3, address: 'College Ave & Main St', status: 'review', upvotes: 5, createdAt: now - 3 * H, confidence: 0.71,
+    hero({ id: 'REQ-2058', category: 'streetlight', street: 'centre', t: 0.4, address: 'Centre Ave & N Craig St', status: 'review', upvotes: 5, createdAt: now - 3 * H, confidence: 0.71,
       reps: ['The light at College and Main keeps flashing, not sure if it is the street light or the signal'] }),
-    hero({ id: 'REQ-2060', category: 'graffiti', street: 'harbor', t: 0.33, address: '340 Harbor Way', status: 'review', upvotes: 2, createdAt: now - 2 * H, confidence: 0.74,
-      reps: ['Spray paint on the wall under the Harbor Way overpass'] }),
+    hero({ id: 'REQ-2060', category: 'graffiti', street: 'smallman', t: 0.41, address: 'Smallman St under the 16th Street Bridge', status: 'review', upvotes: 2, createdAt: now - 2 * H, confidence: 0.74,
+      reps: ['Spray paint on the wall under the 16th Street Bridge'] }),
   ]
   review[0].reviewKind = 'route'; review[0].guess = 'water'; review[0].alt = 'parks'
   review[0].reviewNote = 'The report mentions a fallen branch (Parks) and a blocked drain (Water & Sewer). Both teams could own it.'
@@ -140,10 +139,10 @@ export function makeSeed() {
   review[2].reviewKind = 'merge'; review[2].guess = 'REQ-2033'; review[2].alt = 'new'
   review[2].reviewNote = 'It looks like REQ-2033 (graffiti 60 m away), but the photos show different walls.'
   const g = requests.find(q => q.category === 'graffiti' && q.status !== 'closed' && q.status !== 'review')
-  if (g) { const old = g.id; g.id = 'REQ-2033'; g.street = 'harbor'; g.address = '372 Harbor Way'; const [x, y] = pointOnStreet('harbor', 0.36); g.x = Math.round(x); g.y = Math.round(y); g.district = districtAt(x, y); reports.forEach(p => { if (p.reqId === old) p.reqId = 'REQ-2033' }) }
+  if (g) { const old = g.id; g.id = 'REQ-2033'; g.street = 'smallman'; const A = addressOnStreet('smallman', 0.54); g.address = A.address; g.x = Math.round(A.x); g.y = Math.round(A.y); g.district = A.district; reports.forEach(p => { if (p.reqId === old) p.reqId = 'REQ-2033' }) }
 
-  const priya = { id: 'res-priya', name: 'Priya Shah', district: 'riverside', address: '418 Elm St' }
-  const priyaOld = hero({ id: 'REQ-1964', category: 'streetlight', street: 'elm', t: 0.52, address: '450 Elm St', status: 'closed', upvotes: 6, createdAt: now - 12 * D, reps: ['Streetlight out in front of 450 Elm'] })
+  const priya = { id: 'res-priya', name: 'Priya Shah', district: 'squirrelhill', address: '1923 Murray Ave' }
+  const priyaOld = hero({ id: 'REQ-1964', category: 'streetlight', street: 'murray', t: 0.58, address: '2001 Murray Ave', status: 'closed', upvotes: 6, createdAt: now - 12 * D, reps: ['Streetlight out in front of 2001 Murray'] })
   const pr = reports.find(p => p.reqId === 'REQ-1964'); pr.residentId = priya.id; pr.residentName = priya.name
   priyaOld.closedAt = now - 9 * D
 
@@ -167,9 +166,9 @@ export function makeSeed() {
     ['08:58', 'merge', 'Merged 3 reports into REQ-2050 (traffic signal out)', 'Same intersection, reported within 40 minutes, matching descriptions.', 'REQ-2050', '311 intake'],
     ['08:47', 'route', 'Sent REQ-2064 (no heat in rental) to Code Enforcement as urgent', 'No heat in December is a health risk. Target: 1 day.', 'REQ-2064', 'Work order system'],
     ['08:41', 'route', 'Sent REQ-2062 (water main leak) to Water & Sewer', 'Water & Sewer owns mains. Crew 1 has capacity today.', 'REQ-2062', 'Work order system'],
-    ['08:40', 'notify', 'Told 2 residents on Harbor Way a crew is coming today', 'Everyone who reported or follows a request gets an update when it changes.', 'REQ-2062', 'SMS / email'],
+    ['08:40', 'notify', 'Told 2 residents on Liberty Ave a crew is coming today', 'Everyone who reported or follows a request gets an update when it changes.', 'REQ-2062', 'SMS / email'],
     ['08:22', 'review', 'Asked Dana to decide REQ-2056: Parks or Water & Sewer?', 'Confidence 62% is below the 80% threshold.', 'REQ-2056', null],
-    ['08:05', 'merge', 'Merged a new report into REQ-2041 (pothole, 412 Elm St)', 'Within 12 m of the existing request, same type, photo match 0.91.', 'REQ-2041', '311 intake'],
+    ['08:05', 'merge', 'Merged a new report into REQ-2041 (pothole, 1900 Murray Ave)', 'Within 12 m of the existing request, same type, photo match 0.91.', 'REQ-2041', '311 intake'],
     ['07:48', 'priority', 'Raised REQ-2041 to High priority', 'School bus route, 22 upvotes, 4 days open.', 'REQ-2041', null],
     ['07:30', 'nudge', 'Reminded Sanitation about REQ-1931 (due tomorrow)', 'Due within 24 hours and not yet scheduled.', null, 'Work order system'],
     ['07:02', 'sync', 'Synced 41 work orders and 14 crew statuses', 'Scheduled sync with the work order system and fleet tracker.', null, 'Fleet tracker'],
@@ -181,6 +180,6 @@ export function makeSeed() {
     rules: { weights: { safety: 35, community: 15, age: 20, resources: 15, equity: 15 }, threshold: 80, equityGap: 1.0, autoMerge: true, autoNotify: true },
     storm: null, stats: { merged: 38, routed: 52, nudges: 6, notified: 71 },
     following: ['REQ-2041'], upvoted: [], downvoted: [], seq: 3000, running: null, guided: null,
-    inbox: [{ id: 'M-1', at: now - 9 * D, reqId: 'REQ-1964', text: 'Your streetlight report at 450 Elm St is closed. Thanks for helping.' }],
+    inbox: [{ id: 'M-1', at: now - 9 * D, reqId: 'REQ-1964', text: 'Your streetlight report at 2001 Murray Ave is closed. Thanks for helping.' }],
   }
 }

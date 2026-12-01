@@ -5,7 +5,7 @@ import { HealthRing, healthColor, CatIcon, Num, AgentMark } from '../components/
 import { navigate } from '../router.jsx'
 
 const D = 864e5
-// Illustrative budget figures for the fictional City of Riverton (FY2026, $M).
+// Illustrative budget figures for the concept (FY2026, $M). Not real city budget data.
 export const BUDGET = [
   { key: 'streets', spent: 4.1, budget: 6.0 }, { key: 'traffic', spent: 1.6, budget: 2.2 }, { key: 'water', spent: 5.3, budget: 6.4 },
   { key: 'clean', spent: 3.4, budget: 4.0 }, { key: 'parks', spent: 1.2, budget: 1.9 }, { key: 'housing', spent: 0.9, budget: 1.3 }, { key: 'winter', spent: 0.7, budget: 2.1 },

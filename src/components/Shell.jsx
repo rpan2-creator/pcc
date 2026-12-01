@@ -86,7 +86,7 @@ export function TopBar({ role }) {
   const storm = useStore(s => s.storm)
   return (
     <header className="topbar">
-      <Link to="/" className="brand"><Logo /><span>PCC<small>City of Riverton</small></span></Link>
+      <Link to="/" className="brand"><Logo /><span>PCC<small>Pittsburgh, PA</small></span></Link>
       <div className="spacer" />
       <PortalSwitch role={role} />
       <div className="spacer" />
@@ -119,7 +119,7 @@ export function SideNav({ role, groups }) {
           })}
         </div>
       ))}
-      <div className="foot">PCC prototype · simulated AI agent · fictional City of Riverton · <Link to="/credits" style={{ textDecoration: 'underline' }}>Photo credits</Link></div>
+      <div className="foot">Concept prototype · not affiliated with the City of Pittsburgh · map © OpenStreetMap · <Link to="/credits" style={{ textDecoration: 'underline' }}>Photo credits</Link></div>
     </nav>
   )
 }

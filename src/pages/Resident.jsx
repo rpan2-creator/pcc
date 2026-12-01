@@ -4,14 +4,14 @@ import { PhoneLayout } from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
 import { useStore, priorityOf, upvote, downvote, follow, submitReport, clearRun, etaOf, isOpen, confirmFix, healthOf } from '../store.js'
 import { EXTRA } from '../data/photos.js'
-import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, districtName } from '../data/city.js'
+import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, districtName, addressOnStreet } from '../data/city.js'
 import { Photo, AgentMark, CatIcon, healthColor, Num } from '../components/ui.jsx'
 import { navigate, Link, usePath } from '../router.jsx'
 import { ago, time, day } from '../format.js'
 import { PRIYA_REPORT } from '../guide.js'
 import { BUDGET } from './Health.jsx'
 
-const HOME = { x: 497, y: 430 }
+const HOME = (() => { const a = addressOnStreet('murray', 0.36); return { x: a.x, y: a.y } })()
 const D = 864e5
 const STEPS = [
   ['Received', 'The AI sorted it and checked for duplicates'],
@@ -33,7 +33,7 @@ const KEYWORDS = [
   [/no heat|heating|cold apartment|radiator/i, 'heat'], [/noise|loud|music|party/i, 'noise'], [/rat|mice|rodent/i, 'rodent'], [/snow|ice|plow|slush/i, 'snow'],
 ]
 const detect = t => (KEYWORDS.find(([re]) => re.test(t)) || [])[1] || null
-const distM = q => Math.round(Math.hypot(q.x - HOME.x, q.y - HOME.y) * 2.2)
+const distM = q => Math.round(Math.hypot(q.x - HOME.x, q.y - HOME.y) * 4.2)
 
 export default function Resident({ sub, id }) {
   const s = useStore()
@@ -46,7 +46,7 @@ export default function Resident({ sub, id }) {
   const cur = sub === 'issue' ? s.requests.find(x => x.id === id) : null
   const left = (
     <>
-      <h2>Riverton 311</h2>
+      <h2>PCC for residents</h2>
       <p>Report it. Watch it get fixed.</p>
       <div className="feat3">
         <div><span><Camera size={18} /></span><b>Photo + one sentence</b><small>AI picks the type</small></div>
@@ -101,7 +101,7 @@ function Inbox({ s }) {
       <div className="cardhead"><BellRing size={15} color="var(--blue)" /><h3>Priya's notifications</h3><span className="right tiny muted">text + push</span></div>
       {msgs.map((m, i) => (
         <Link key={m.id} to={`/resident/issue/${m.reqId}`} className="notif rowin" style={{ animationDelay: `${i * 40}ms` }}>
-          <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><AgentMark size="sm" />City of Riverton · {ago(m.at, s.now)}</div>
+          <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><AgentMark size="sm" />PCC Pittsburgh · {ago(m.at, s.now)}</div>
           <div className="small" style={{ lineHeight: 1.5, color: 'var(--tx2)' }}>{m.text}</div>
         </Link>
       ))}
@@ -154,14 +154,14 @@ function Home({ s }) {
   const near = s.requests.filter(q => isOpen(q) && q.status !== 'review').filter(q => dom === 'all' || CATEGORIES[q.category].domain === dom)
     .filter(q => !qq || (q.address + CATEGORIES[q.category].label).toLowerCase().includes(qq.toLowerCase()))
     .sort((a, b) => (distM(a) - (a.upvotes - (a.downvotes || 0)) * 6) - (distM(b) - (b.upvotes - (b.downvotes || 0)) * 6))
-  const elmSnow = s.storm && s.requests.find(q => q.category === 'snow' && q.street === 'elm' && isOpen(q))
+  const elmSnow = s.storm && s.requests.find(q => q.category === 'snow' && q.street === 'murray' && isOpen(q))
   return (
     <>
-      <div className="apphead"><span style={{ width: 8 }} /><div style={{ flex: 1 }}><div className="tiny muted">Good morning, Priya</div><b>Around 418 Elm St</b></div><Link to="/resident/mine" className="iconbtn"><Bell size={20} /></Link></div>
+      <div className="apphead"><span style={{ width: 8 }} /><div style={{ flex: 1 }}><div className="tiny muted">Good morning, Priya</div><b>Around 1923 Murray Avt</b></div><Link to="/resident/mine" className="iconbtn"><Bell size={20} /></Link></div>
       <div style={{ padding: '0 14px 110px' }}>
         <Link to="/resident/report" className="reportcta"><span className="ic"><Camera size={20} /></span><span><b>Report a problem</b><small>A photo and a sentence. The AI does the rest.</small></span><ChevronRight size={18} /></Link>
         {elmSnow && (
-          <Link to={`/resident/issue/${elmSnow.id}`} className="snowbanner"><Snowflake size={18} /><span style={{ flex: 1 }}><b>Snow emergency</b><small>Elm St is expected to be plowed {etaOf(elmSnow, s).text.toLowerCase()}</small></span><ChevronRight size={16} /></Link>
+          <Link to={`/resident/issue/${elmSnow.id}`} className="snowbanner"><Snowflake size={18} /><span style={{ flex: 1 }}><b>Snow emergency</b><small>Murray Ave is expected to be plowed {etaOf(elmSnow, s).text.toLowerCase()}</small></span><ChevronRight size={16} /></Link>
         )}
         <div className="lsearch"><Search size={15} /><input placeholder="Search a street or problem" value={qq} onChange={e => setQ(e.target.value)} /></div>
         <div className="lcard" style={{ overflow: 'hidden', marginTop: 10, padding: 0 }}>
@@ -183,7 +183,7 @@ function Report({ s }) {
   const [photo, setPhoto] = useState(guided)
   const [text, setText] = useState(guided ? PRIYA_REPORT.text : '')
   const [pick, setPick] = useState(null)
-  const [street, setStreet] = useState('elm')
+  const [street, setStreet] = useState('murray')
   const [sent, setSent] = useState(false)
   const [all, setAll] = useState(false)
   const run = s.running
@@ -216,11 +216,11 @@ function Report({ s }) {
         </div>
         <div className="lfield" style={{ marginTop: 14 }}>
           <label>Where?</label>
-          <div className="linput row" style={{ gap: 8, padding: '0 12px' }}><MapPin size={16} color="#15171C" /><select style={{ border: 0, outline: 'none', background: 'transparent', flex: 1, height: 42 }} value={street} onChange={e => setStreet(e.target.value)}>{STREETS.map(st => <option key={st.id} value={st.id}>{st.id === 'elm' ? '418 Elm St (current location)' : st.name}</option>)}</select></div>
+          <div className="linput row" style={{ gap: 8, padding: '0 12px' }}><MapPin size={16} color="#15171C" /><select style={{ border: 0, outline: 'none', background: 'transparent', flex: 1, height: 42 }} value={street} onChange={e => setStreet(e.target.value)}>{STREETS.map(st => <option key={st.id} value={st.id}>{st.id === 'murray' ? '1923 Murray Ave (current location)' : st.name}</option>)}</select></div>
         </div>
         <button className="lbtn primary" style={{ marginTop: 18, height: 50, fontSize: 15 }} disabled={!text.trim() || !cat} onClick={async () => {
           setSent(true)
-          const r = await submitReport({ category: cat, street, t: street === 'elm' ? PRIYA_REPORT.t : 0.5, text, photo })
+          const r = await submitReport({ category: cat, street, t: street === 'murray' ? PRIYA_REPORT.t : 0.5, text, photo })
           if (r) setTimeout(() => { clearRun(); navigate(`/resident/issue/${r.reqId}`) }, 2200)
         }}>Send report</button>
         <p className="tiny muted" style={{ marginTop: 10, textAlign: 'center' }}>Your name and phone stay private. Only the city sees them.</p>
@@ -236,7 +236,7 @@ function Thinking({ s, run }) {
       <AppHeader title={res ? 'Report received' : 'Sending…'} />
       <div style={{ padding: '6px 16px 110px' }}>
         <div className="bubble me">{run.text}</div>
-        <div className="row tiny muted" style={{ gap: 6, margin: '16px 0 8px' }}><AgentMark size="sm" busy={!res} />City of Riverton assistant {res ? '' : 'is working…'}</div>
+        <div className="row tiny muted" style={{ gap: 6, margin: '16px 0 8px' }}><AgentMark size="sm" busy={!res} />PCC assistant {res ? '' : 'is working…'}</div>
         <div className="bubble bot">
           {run.steps.map((st, i) => {
             const cur = !st.done && (i === 0 || run.steps[i - 1].done)
@@ -349,7 +349,7 @@ function City({ s }) {
   const r = 54, c = 2 * Math.PI * r
   return (
     <>
-      <AppHeader title="How Riverton is doing" />
+      <AppHeader title="How Pittsburgh is doing" />
       <div style={{ padding: '0 14px 110px' }}>
         <div className="lcard" style={{ padding: 18, display: 'flex', gap: 16, alignItems: 'center' }}>
           <svg width="128" height="128" style={{ transform: 'rotate(-90deg)', flex: 'none' }}>

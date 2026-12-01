@@ -10,7 +10,7 @@ export const ROLES = {
   crew: { key: 'crew', icon: HardHat, name: 'Tom Brennan', title: 'Public Works crew 2 lead', short: 'Field crew', color: '#C27200', home: '/crew', desc: 'Gets the day\'s jobs in order, checks in, closes each one with a photo' },
   council: { key: 'council', icon: Landmark, name: 'James Ortiz', title: 'City council member', short: 'City council', color: '#A8693A', home: '/council', desc: 'Reads city health, equity and where money goes' },
   systems: { key: 'systems', icon: Plug, name: 'IT administrator', title: 'Connected city systems', short: 'Integrations', color: '#4A4A55', home: '/systems', desc: 'Sees how PCC connects to existing city software' },
-  resident: { key: 'resident', icon: Smartphone, name: 'Priya Shah', title: 'Resident of Riverside', short: 'Resident app', color: '#2C73D2', home: '/resident', desc: 'Reports problems, votes, follows them to the fix' },
+  resident: { key: 'resident', icon: Smartphone, name: 'Priya Shah', title: 'Resident of Squirrel Hill', short: 'Resident app', color: '#2C73D2', home: '/resident', desc: 'Reports problems, votes, follows them to the fix' },
 }
 
 export function Avatar({ role, size = 30 }) {

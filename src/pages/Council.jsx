@@ -7,12 +7,12 @@ import Health from './Health.jsx'
 import RequestDetail from './RequestDetail.jsx'
 
 const HOT = [
-  ['pothole', '400 block of Elm St', 'Riverside', 9, 'Patched every 5–6 weeks since March. Resurfacing the block ($38k) costs less than two more years of patching ($44k).'],
-  ['graffiti', 'Harbor Way overpass', 'Westbrook', 7, 'Same wall each time. An anti-graffiti coating or a commissioned mural would cut repeat cleanups.'],
-  ['flood', 'Riverside Park lower lot', 'Riverside', 6, 'Floods after every heavy rain. The inlet is undersized; Water & Sewer has a capital request pending.'],
-  ['tree', 'Cedar Ln, 1–200', 'Westbrook', 5, 'Aging street trees. A forestry survey before winter would reduce emergency calls.'],
-  ['streetlight', 'College Ave & Main St', 'Eastfield', 4, 'Same fixture keeps failing. Likely a wiring fault, not the lamp.'],
-  ['heat', 'Maple St apartments', 'Downtown', 4, 'Four no-heat complaints from one building in two winters. Code Enforcement recommends a full inspection.'],
+  ['pothole', '1900 block of Murray Ave', 'Squirrel Hill', 9, 'Patched every 5–6 weeks since March. Resurfacing the block ($38k) costs less than two more years of patching ($44k).'],
+  ['graffiti', 'Smallman St under the 16th St Bridge', 'Strip District', 7, 'Same wall each time. An anti-graffiti coating or a commissioned mural would cut repeat cleanups.'],
+  ['flood', '500 block of Greenfield Ave', 'Greenfield', 6, 'Floods after every heavy rain. The inlet is undersized; Water & Sewer has a capital request pending.'],
+  ['tree', 'Shady Ave, 2200–2300', 'Squirrel Hill', 5, 'Aging street trees. A forestry survey before winter would reduce emergency calls.'],
+  ['streetlight', 'Centre Ave & N Craig St', 'Oakland', 4, 'Same fixture keeps failing. Likely a wiring fault, not the lamp.'],
+  ['heat', 'Atwood St apartments', 'Oakland', 4, 'Four no-heat complaints from one building in two winters. Code Enforcement recommends a full inspection.'],
 ]
 const BY_CAT = [['pothole', 1840], ['streetlight', 1210], ['trash', 980], ['snow', 760], ['noise', 690], ['sidewalk', 610], ['graffiti', 540], ['dumping', 470], ['flood', 420], ['tree', 310], ['heat', 260], ['rodent', 220]]
 

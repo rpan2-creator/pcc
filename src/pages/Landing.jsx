@@ -100,7 +100,7 @@ export default function Landing() {
         <div className="hero-glow" />
         <div className="hero-fade" />
         <div className="hero-center">
-          <span className="hero-tag"><b>AI agent</b>for city services · City of Riverton pilot</span>
+          <span className="hero-tag"><b>AI agent</b>for city services · Pittsburgh concept</span>
           <h1 style={{ marginTop: 22 }}>Every city problem.<br /><span className="glow">One coordinator.</span></h1>
           <p>An AI coordinator between residents, city staff and field crews.</p>
           <div className="hero-portals">
@@ -207,7 +207,7 @@ export default function Landing() {
       </section>
 
       <footer className="lfoot">
-        <span>PCC · Public Complaint Coordinator · a design concept. Riverton is a fictional city; all data is simulated.</span>
+        <span>PCC · Public Complaint Coordinator · a design concept. Set in Pittsburgh, PA as a concept. Not affiliated with the City of Pittsburgh. Requests and people are simulated. Map data © OpenStreetMap contributors.</span>
         <span className="spacer" />
         <Link to="/systems" className="link">Integrations</Link>
         <Link to="/credits" className="link">Photo credits</Link>

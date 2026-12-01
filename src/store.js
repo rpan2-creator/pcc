@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
-import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, pointOnStreet, districtAt, districtName } from './data/city.js'
+import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, addressOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v9'
+const KEY = 'pcc-state-v10'
 const H = 3600e3, D = 24 * H
 
 let state = load()
@@ -39,15 +39,9 @@ export const req = (s, id) => s.requests.find(q => q.id === id)
 const nextId = (s, p) => `${p}-${++s.seq}`
 const clock = s => s.now
 
-export const EQUITY = { southport: 82, westbrook: 74, riverside: 58, downtown: 42, eastfield: 30, northgate: 26 }
-const EQ_NOTE = {
-  southport: 'Southport waited 1.4 days longer than the city median this year',
-  westbrook: 'Westbrook waited 1.1 days longer than the city median this year',
-  riverside: 'Riverside waited 0.5 days longer than the city median this year',
-  downtown: 'Downtown is near the city median',
-  eastfield: 'Eastfield is faster than the city median',
-  northgate: 'Northgate is faster than the city median',
-}
+// Illustrative equity index (0-100): higher = historically waited longer for service.
+export const EQUITY = { homewood: 86, hill: 80, northside: 66, eastliberty: 58, southside: 44, brookline: 42, greenfield: 40, mtwash: 38, downtown: 36, oakland: 34, bloomfield: 32, lawrenceville: 30, highland: 28, pointbreeze: 24, strip: 22, shadyside: 18, squirrelhill: 16 }
+const EQ_NOTE = Object.fromEntries(Object.entries(EQUITY).map(([k, v]) => [k, v >= 50 ? `${districtName(k)} waited ${((v - 40) / 30).toFixed(1)} days longer than the city median this year` : v >= 35 ? `${districtName(k)} is near the city median` : `${districtName(k)} is faster than the city median`]))
 
 export const FACTOR_LABEL = { safety: 'Safety risk', community: 'Community signal', age: 'Time open', resources: 'Crew availability', equity: 'Equity adjustment' }
 
@@ -156,15 +150,15 @@ export function follow(id) {
 const STEP_MS = 650
 export function submitReport({ category, street, t, text, channel = 'App', photo = true }) {
   const runId = `RUN-${Date.now()}`
-  const [x, y] = pointOnStreet(street, t)
+  const A0 = addressOnStreet(street, t), x = A0.x, y = A0.y
   const near = state.requests.filter(q => isOpen(q) && q.category === category && Math.hypot(q.x - x, q.y - y) < 40)
     .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
   const cat = CATEGORIES[category]
-  const dist = near ? Math.round(Math.hypot(near.x - x, near.y - y) * 2.2) : null
+  const dist = near ? Math.round(Math.hypot(near.x - x, near.y - y) * 4.2) : null
   const steps = [
     { label: 'Read the report', detail: `"${text.slice(0, 80)}${text.length > 80 ? '…' : ''}"`, tool: '311 intake' },
     { label: 'Classify it', detail: `${cat.label} · confidence ${category === 'pothole' ? 96 : 91}%`, tool: null },
-    { label: 'Find the location', detail: `${STREETS.find(z => z.id === street).name}, ${districtName(districtAt(x, y))}`, tool: 'GIS' },
+    { label: 'Find the location', detail: `${A0.address}, ${districtName(A0.district)}`, tool: 'GIS' },
     { label: 'Look for duplicates', detail: near ? `Match: ${near.id}, ${dist} m away, ${near.reports.length} earlier reports` : 'No open request within 90 m', tool: '311 intake' },
     { label: near ? 'Merge and add an upvote' : 'Open a new request', detail: near ? `Added to ${near.id}` : `Routed to ${DEPARTMENTS[cat.dept].name}`, tool: 'Work order system' },
     { label: 'Reply to the resident', detail: 'Status, time estimate and why', tool: 'SMS / email' },
@@ -200,7 +194,7 @@ export function submitReport({ category, street, t, text, channel = 'App', photo
           toast(s, `Agent merged Priya's report into ${q.id}`, 'agent', `/ops/requests/${q.id}`)
         } else {
           const id = `REQ-${++s.seq}`
-          const q = { id, category, dept: cat.dept, street, address: `${STREETS.find(z => z.id === street).name}`, x: Math.round(x), y: Math.round(y), district: districtAt(x, y), status: 'new', reports: [rid], upvotes: 1, createdAt: s.now, confidence: 0.91, flags: [], timeline: [], override: null }
+          const q = { id, category, dept: cat.dept, street, address: A0.address, x: Math.round(x), y: Math.round(y), district: A0.district, status: 'new', reports: [rid], upvotes: 1, createdAt: s.now, confidence: 0.91, flags: [], timeline: [], override: null }
           s.requests.push(q)
           s.reports.push({ id: rid, reqId: id, residentId: s.priya, residentName: 'Priya Shah', text, channel, at: s.now, photo })
           s.upvoted.push(id); s.following.push(id)
@@ -428,8 +422,8 @@ function planRoutes(s, plows, startAt) {
   const counts = {}
   s.requests.filter(q => q.category === 'snow' && isOpen(q)).forEach(q => { counts[q.street] = (counts[q.street] || 0) + q.reports.length })
   const routes = STREETS.map(st => {
-    const [mx, my] = pointOnStreet(st.id, 0.5)
-    return { street: st.id, name: st.name, kind: st.kind, district: districtAt(mx, my), reports: counts[st.id] || 0, critical: ['washington', 'main'].includes(st.id) }
+    const A = addressOnStreet(st.id, 0.5)
+    return { street: st.id, name: st.name, kind: st.kind, district: A.district, reports: counts[st.id] || 0, critical: ['baum', 'liberty'].includes(st.id) }
   })
   routes.sort((a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || (b.critical - a.critical) || (b.reports - a.reports) || ((EQUITY[b.district] ?? 0) - (EQUITY[a.district] ?? 0)))
   const free = Array.from({ length: plows }, (_, i) => ({ id: i, t: startAt }))
@@ -447,10 +441,10 @@ export function triggerStorm() {
   update(s => {
     if (s.storm) return
     s.storm = { declaredAt: s.now, plan: null, history: [] }
-    const streets = ['elm', 'cedar', 'maple', 'pine', 'southport-blvd', 'birch', 'hillcrest', 'first', 'oak']
+    const streets = ['murray', 'shady', 'walnut', 'ellsworth', 'greenfield', 'morningside', 'stanton', 'bryant', 'grandview']
     let total = 0
     streets.forEach((st, i) => {
-      const [x, y] = pointOnStreet(st, 0.3 + (i % 3) * 0.2)
+      const A = addressOnStreet(st, 0.3 + (i % 3) * 0.2), x = A.x, y = A.y
       const id = `REQ-${++s.seq}`
       const n = 2 + ((i * 5) % 7)
       const ids = []
@@ -460,9 +454,9 @@ export function triggerStorm() {
         s.reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: ['Street still not plowed, cars stuck', 'Snow piled up, buses can\'t get through', 'Side street completely blocked by snow'][k % 3], channel: k % 4 === 3 ? 'Phone (311)' : 'App', at: s.now - k * 3 * 60e3 })
       }
       total += n
-      s.requests.push({ id, category: 'snow', dept: 'publicworks', street: st, address: STREETS.find(z => z.id === st).name, x: Math.round(x), y: Math.round(y), district: districtAt(x, y), status: 'accepted', reports: ids, upvotes: n + 3, createdAt: s.now - 40 * 60e3, confidence: 0.98, flags: ['storm'], timeline: [], override: null })
+      s.requests.push({ id, category: 'snow', dept: 'publicworks', street: st, address: STREETS.find(z => z.id === st).name, x: Math.round(x), y: Math.round(y), district: A.district, status: 'accepted', reports: ids, upvotes: n + 3, createdAt: s.now - 40 * 60e3, confidence: 0.98, flags: ['storm'], timeline: [], override: null })
     })
-    if (!s.following.includes(s.requests.find(q => q.street === 'elm' && q.category === 'snow').id)) s.following.push(s.requests.find(q => q.street === 'elm' && q.category === 'snow').id)
+    if (!s.following.includes(s.requests.find(q => q.street === 'murray' && q.category === 'snow').id)) s.following.push(s.requests.find(q => q.street === 'murray' && q.category === 'snow').id)
     s.storm.plan = planRoutes(s, s.plows.filter(p => p.status !== 'broken').length, s.now)
     log(s, { kind: 'storm', text: `Snow emergency: merged ${total} reports into ${streets.length} street requests`, why: 'Many residents reported the same streets within 40 minutes.', tool: '311 intake' })
     log(s, { kind: 'plan', text: `Built a plow plan: ${s.storm.plan.routes.length} routes for ${s.storm.plan.plows} plows`, why: 'Emergency routes and the hospital corridor first, then arterials, then residential streets with the most reports. Within the same class, districts that waited longest this year go first.', tool: 'Fleet tracker' })

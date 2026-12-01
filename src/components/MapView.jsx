@@ -4,70 +4,128 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Plus, Minus, LocateFixed, Maximize2, Minimize2, Box, Square, Navigation2, X, Cross, School, Landmark, Flame, ArrowRight } from 'lucide-react'
 import { useTheme } from '../theme.js'
-import { cityGeo, toLL, CITY_BOUNDS, routeLines } from '../data/geo.js'
-import { CATEGORIES, LANDMARKS, DISTRICTS, districtName } from '../data/city.js'
+import { CATEGORIES, STREETS, districtName, toLL } from '../data/city.js'
 import { priorityOf, getState } from '../store.js'
 import { CAT_ICON, Photo } from './ui.jsx'
 import { ago } from '../format.js'
 
-// Base map palettes. Quiet ground so incidents carry the colour (Citizen), soft 3D city (Bump).
+// Real basemap: OpenStreetMap vector tiles served by OpenFreeMap (no key), styled here so the
+// ground stays quiet and incidents carry the colour (Citizen), with a soft 3D city (Bump).
+const OFM = 'https://tiles.openfreemap.org'
+const FONT_R = ['Noto Sans Regular'], FONT_B = ['Noto Sans Bold']
 const PAL = {
   dark: {
-    bg: '#1b1e23', block: '#121418', plaza: '#15181c', park: '#11201a', bank: '#15181c', water: '#0a1522', waterLine: '#13243a',
-    minor: '#23272e', alley: '#1c1f24', res: '#2c3139', art: '#363c46', em: '#444b57', casing: '#15171b', bridge: '#2c3139',
-    b0: '#1c1f25', b1: '#262a31', b2: '#383d47', light: 0.4,
+    bg: '#16181c', land: '#191b20', park: '#16231d', wood: '#15201b', water: '#0b1520', waterLine: '#13263b',
+    minor: '#262a31', street: '#2c3038', major: '#363b45', motor: '#414755', casing: '#121418', rail: '#262a30',
+    b0: '#1e2127', b1: '#2a2e36', label: '#8f96a1', labelMajor: '#b9bec7', halo: '#16181c', place: '#d5d9df', placeSub: '#7f8691',
+    boundary: '#3a3f4a', poi: '#9aa1ab', light: 0.35,
   },
   light: {
-    bg: '#f7f8fa', block: '#e5e8ed', plaza: '#eaedf1', park: '#cfe6d2', bank: '#e9edf2', water: '#b5d3f0', waterLine: '#9fc2e6',
-    minor: '#ffffff', alley: '#f3f5f8', res: '#ffffff', art: '#ffffff', em: '#fff3d1', casing: '#d3d8e0', bridge: '#ffffff',
-    b0: '#dbe0e8', b1: '#e8ebf0', b2: '#f8f9fb', light: 0.5,
+    bg: '#eef0f3', land: '#f2f3f5', park: '#d6eadb', wood: '#cfe5d4', water: '#b7d5f0', waterLine: '#9cc4e8',
+    minor: '#ffffff', street: '#ffffff', major: '#ffffff', motor: '#fff4d6', casing: '#d4d9e0', rail: '#d6dae1',
+    b0: '#e1e5eb', b1: '#f4f5f7', label: '#5f6672', labelMajor: '#3c434e', halo: '#ffffff', place: '#2f3640', placeSub: '#6f7682',
+    boundary: '#b9c0ca', poi: '#6f7682', light: 0.5,
   },
 }
-// pixels for a width in metres at zoom z (lat ~41)
-const mw = m => ['interpolate', ['exponential', 2], ['zoom'], 10, (m * 1024) / 117000, 20, (m * 1048576) / 117000]
-const mwk = (e, a, r) => ['interpolate', ['exponential', 2], ['zoom'], 10, ['match', ['get', 'kind'], 'emergency', (e * 1024) / 117000, 'arterial', (a * 1024) / 117000, (r * 1024) / 117000], 20, ['match', ['get', 'kind'], 'emergency', (e * 1048576) / 117000, 'arterial', (a * 1048576) / 117000, (r * 1048576) / 117000]]
+// line width in metres, converted to pixels per zoom (Pittsburgh latitude)
+const K = 1 / (156543 * Math.cos((40.44 * Math.PI) / 180))
+const mw = (m, minPx = 0.6) => ['interpolate', ['exponential', 2], ['zoom'], 8, Math.max(minPx * 0.4, m * K * 256), 12, Math.max(minPx, m * K * 4096), 20, m * K * 1048576]
+const roads = (P, casing) => {
+  const W = { motorway: 26, trunk: 22, primary: 20, secondary: 16, tertiary: 14, minor: 10, service: 6 }
+  const color = c => ({ motorway: P.motor, trunk: P.motor, primary: P.major, secondary: P.major, tertiary: P.street, minor: P.minor, service: P.minor })[c]
+  return Object.entries(W).map(([cls, w]) => ({
+    id: `road-${cls}${casing ? '-case' : ''}`, type: 'line', source: 'omt', 'source-layer': 'transportation',
+    minzoom: { motorway: 5, trunk: 6, primary: 8, secondary: 9, tertiary: 11, minor: 12.5, service: 14.5 }[cls],
+    filter: ['all', ['==', ['get', 'class'], cls], ['!=', ['get', 'brunnel'], 'tunnel']],
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: casing
+      ? { 'line-color': P.casing, 'line-width': mw(w + 4, cls === 'minor' ? 0.8 : 1.4) }
+      : { 'line-color': color(cls), 'line-width': mw(w, { motorway: 1.6, trunk: 1.4, primary: 1.2, secondary: 1, tertiary: 0.8 }[cls] || 0.6) },
+  }))
+}
 
-function buildStyle(P) {
-  const g = cityGeo()
-  const src = data => ({ type: 'geojson', data })
+function buildStyle(P, light) {
+  const empty = { type: 'FeatureCollection', features: [] }
   return {
     version: 8,
+    glyphs: `${OFM}/fonts/{fontstack}/{range}.pbf`,
     sources: {
-      blocks: src(g.blocks), plazas: src(g.plazas), parks: src(g.parks), banks: src(g.banks), water: src(g.water),
-      minor: src(g.minor), major: src(g.major), bridges: src(g.bridges), buildings: src(g.buildings),
-      routes: src({ type: 'FeatureCollection', features: [] }),
+      omt: { type: 'vector', url: `${OFM}/planet`, attribution: '© OpenStreetMap contributors · OpenFreeMap' },
+      routes: { type: 'geojson', data: empty },
+      reqs: { type: 'geojson', data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 12, clusterProperties: { high: ['+', ['case', ['==', ['get', 'level'], 'high'], 1, 0]] } },
     },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': P.bg } },
-      { id: 'blocks', type: 'fill', source: 'blocks', paint: { 'fill-color': ['case', ['get', 'park'], P.park, P.block] } },
-      { id: 'plazas', type: 'fill', source: 'plazas', paint: { 'fill-color': P.plaza } },
-      { id: 'parks', type: 'fill', source: 'parks', paint: { 'fill-color': P.park } },
-      { id: 'banks', type: 'fill', source: 'banks', paint: { 'fill-color': P.bank } },
-      { id: 'water', type: 'fill', source: 'water', paint: { 'fill-color': P.water } },
-      { id: 'water-line', type: 'line', source: 'water', paint: { 'line-color': P.waterLine, 'line-width': 1.2 } },
-      { id: 'alley', type: 'line', source: 'minor', filter: ['==', ['get', 'kind'], 'alley'], minzoom: 15, paint: { 'line-color': P.alley, 'line-width': mw(4) }, layout: { 'line-cap': 'round' } },
-      { id: 'minor', type: 'line', source: 'minor', filter: ['==', ['get', 'kind'], 'minor'], paint: { 'line-color': P.minor, 'line-width': mw(9) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
-      { id: 'major-casing', type: 'line', source: 'major', paint: { 'line-color': P.casing, 'line-width': mwk(26, 20, 14) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
-      { id: 'major', type: 'line', source: 'major', paint: { 'line-color': ['match', ['get', 'kind'], 'emergency', P.em, 'arterial', P.art, P.res], 'line-width': mwk(22, 17, 12) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
-      { id: 'bridges', type: 'fill', source: 'bridges', paint: { 'fill-color': P.bridge } },
-      { id: 'route-glow', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(46), 'line-opacity': 0.22, 'line-blur': 6 }, layout: { 'line-cap': 'round' } },
-      { id: 'route', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(10), 'line-dasharray': [2, 1.2] }, layout: { 'line-cap': 'round' } },
+      { id: 'bg', type: 'background', paint: { 'background-color': P.land } },
+      { id: 'landuse', type: 'fill', source: 'omt', 'source-layer': 'landuse', filter: ['match', ['get', 'class'], ['residential', 'suburb', 'neighbourhood'], true, false], paint: { 'fill-color': P.bg, 'fill-opacity': 0.6 } },
+      { id: 'park', type: 'fill', source: 'omt', 'source-layer': 'park', paint: { 'fill-color': P.park } },
+      { id: 'wood', type: 'fill', source: 'omt', 'source-layer': 'landcover', filter: ['match', ['get', 'class'], ['wood', 'grass'], true, false], paint: { 'fill-color': P.wood, 'fill-opacity': 0.7 } },
+      { id: 'water', type: 'fill', source: 'omt', 'source-layer': 'water', filter: ['!=', ['get', 'brunnel'], 'tunnel'], paint: { 'fill-color': P.water } },
+      { id: 'waterway', type: 'line', source: 'omt', 'source-layer': 'waterway', minzoom: 10, paint: { 'line-color': P.water, 'line-width': mw(8) } },
+      { id: 'boundary-state', type: 'line', source: 'omt', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 4], paint: { 'line-color': P.boundary, 'line-width': 1.4, 'line-dasharray': [3, 2] } },
+      { id: 'boundary-county', type: 'line', source: 'omt', 'source-layer': 'boundary', minzoom: 7, filter: ['==', ['get', 'admin_level'], 6], paint: { 'line-color': P.boundary, 'line-width': 0.8, 'line-dasharray': [2, 2], 'line-opacity': 0.7 } },
+      { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 12, filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], paint: { 'line-color': P.rail, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+      ...(light ? roads(P, true) : []),
+      ...roads(P, false),
+      { id: 'route-glow', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(42, 6), 'line-opacity': 0.25, 'line-blur': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'route', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(9, 2.4) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
       {
-        id: 'buildings', type: 'fill-extrusion', source: 'buildings', minzoom: 11.5,
+        id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13.5, filter: ['!', ['has', 'hide_3d']],
         paint: {
-          'fill-extrusion-color': ['interpolate', ['linear'], ['+', ['get', 'h'], ['*', ['get', 't'], 14]], 0, P.b0, 40, P.b1, 140, P.b2],
-          'fill-extrusion-height': ['get', 'h'],
-          'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 11.8, 0, 12.8, 0.92],
+          'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, P.b0, 120, P.b1],
+          'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 14.5, 0.9],
         },
       },
+      { id: 'water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name', layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': FONT_R, 'text-size': 12, 'symbol-placement': 'line', 'text-letter-spacing': 0.1 }, paint: { 'text-color': P.waterLine, 'text-halo-color': P.halo, 'text-halo-width': 1 } },
+      { id: 'waterway-name', type: 'symbol', source: 'omt', 'source-layer': 'waterway', minzoom: 11, filter: ['==', ['get', 'class'], 'river'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': 12, 'symbol-placement': 'line', 'text-letter-spacing': 0.12 }, paint: { 'text-color': P.waterLine, 'text-halo-color': P.halo, 'text-halo-width': 1 } },
+      { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13.5, filter: ['match', ['get', 'class'], ['primary', 'secondary', 'tertiary', 'minor', 'trunk'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13], 'symbol-placement': 'line', 'text-max-angle': 30, 'symbol-spacing': 320 },
+        paint: { 'text-color': ['match', ['get', 'class'], ['primary', 'secondary', 'trunk'], P.labelMajor, P.label], 'text-halo-color': P.halo, 'text-halo-width': 1.4 } },
+      { id: 'poi-dot', type: 'circle', source: 'omt', 'source-layer': 'poi', minzoom: 15, filter: ['match', ['get', 'class'], ['hospital', 'school', 'college', 'town_hall', 'fire_station', 'police', 'library'], true, false], paint: { 'circle-radius': 3.5, 'circle-color': ['match', ['get', 'class'], 'hospital', '#FF6B6B', ['school', 'college', 'library'], '#5AA9FF', '#B0B6C0'], 'circle-stroke-color': P.halo, 'circle-stroke-width': 1.2 } },
+      { id: 'poi-label', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 15, filter: ['match', ['get', 'class'], ['hospital', 'school', 'college', 'town_hall', 'fire_station', 'police', 'library'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': 11, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-max-width': 9 }, paint: { 'text-color': P.poi, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
+      { id: 'place-hood', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 11.5, maxzoom: 16, filter: ['match', ['get', 'class'], ['suburb', 'neighbourhood', 'quarter'], true, false],
+        layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9.5, 15, 12], 'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 6 },
+        paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
+      { id: 'place-town', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 7.5, maxzoom: 13, filter: ['match', ['get', 'class'], ['town', 'village'], true, false],
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 12, 13] }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
+      { id: 'place-city', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 12, filter: ['==', ['get', 'class'], 'city'],
+        layout: { 'text-field': ['get', 'name'], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 10, 17] }, paint: { 'text-color': P.place, 'text-halo-color': P.halo, 'text-halo-width': 1.5 } },
+      { id: 'place-state', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 8, filter: ['==', ['get', 'class'], 'state'],
+        layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': 13, 'text-letter-spacing': 0.3 }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
+      // request clusters when zoomed out to the region (pins take over from zoom 12.5)
+      { id: 'cluster', type: 'circle', source: 'reqs', maxzoom: 12.6, filter: ['has', 'point_count'],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 2, 15, 40, 24, 160, 34], 'circle-color': ['case', ['>', ['get', 'high'], 0], 'rgba(255,69,58,0.88)', 'rgba(255,159,10,0.88)'], 'circle-stroke-color': light ? '#ffffff' : 'rgba(255,255,255,0.75)', 'circle-stroke-width': 2, 'circle-blur': 0.05 } },
+      { id: 'cluster-halo', type: 'circle', source: 'reqs', maxzoom: 12.6, filter: ['has', 'point_count'],
+        paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'point_count'], 2, 24, 40, 36, 160, 50], 'circle-color': ['case', ['>', ['get', 'high'], 0], 'rgba(255,69,58,0.16)', 'rgba(255,159,10,0.14)'] } },
+      { id: 'cluster-n', type: 'symbol', source: 'reqs', maxzoom: 12.6, filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': FONT_B, 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff' } },
+      { id: 'single', type: 'circle', source: 'reqs', maxzoom: 12.6, filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': 5, 'circle-color': ['match', ['get', 'level'], 'high', '#FF453A', 'medium', '#FF9F0A', '#9AA0AA'], 'circle-stroke-color': light ? '#fff' : '#16181c', 'circle-stroke-width': 1.5 } },
     ],
     light: { anchor: 'viewport', color: '#ffffff', intensity: P.light, position: [1.3, 210, 30] },
   }
 }
 
+// snow plan → coloured street lines (real street geometry)
+function routeLines(plan, now) {
+  if (!plan) return { type: 'FeatureCollection', features: [] }
+  const out = []
+  for (const r of plan.routes) {
+    const st = STREETS.find(s => s.id === r.street); if (!st) continue
+    const hrs = (r.end - now) / 36e5
+    for (const part of st.ll) out.push({ type: 'Feature', properties: { street: r.street, band: r.end <= now ? 'done' : hrs <= 2 ? 'soon' : hrs <= 5 ? 'mid' : 'late' }, geometry: { type: 'LineString', coordinates: part } })
+  }
+  return { type: 'FeatureCollection', features: out }
+}
+const PA_BOUNDS = [[-81.2, 39.4], [-74.4, 42.6]]
+const boundsOf = reqs => {
+  const pts = reqs.map(q => toLL(q.x, q.y)); if (!pts.length) return [[-80.03, 40.40], [-79.89, 40.49]]
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+  return [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]]
+}
+
 const iconCache = {}
 const iconSvg = c => (iconCache[c] ||= renderToStaticMarkup(createElement(CAT_ICON[c] || Navigation2, { size: 14, strokeWidth: 2.2 })))
-const LM_ICON = { hospital: Cross, school: School, civic: Landmark, fire: Flame }
 
 export default function MapView({
   requests = [], selected, onSelect, snow, now, height = 460, theme: themeProp, home, legend = true,
@@ -97,44 +155,33 @@ export default function MapView({
     const k = ks.current
     if (initial === 'home' && home) m.flyTo({ center: toLL(home.x, home.y), zoom: 15.7 + k, pitch: tilt ? 50 : 0, bearing: tilt ? -18 : 0, duration: animate ? 900 : 0 })
     else if (initial === 'focus' && requests[0]) m.flyTo({ center: toLL(requests[0].x, requests[0].y), zoom: 16.2 + k, pitch: 45, bearing: -15, duration: animate ? 900 : 0 })
-    else m.fitBounds(CITY_BOUNDS, { padding: compact ? 10 : 24, pitch: tilt ? 45 : 0, bearing: 0, duration: animate ? 900 : 0 })
+    else m.fitBounds(boundsOf(requests), { padding: compact ? 20 : 48, maxZoom: 15, pitch: tilt ? 45 : 0, bearing: 0, duration: animate ? 900 : 0 })
   }
 
   // create map once per theme
   useEffect(() => {
-    const P = PAL[theme === 'light' ? 'light' : 'dark']
+    const light = theme === 'light'
+    const P = PAL[light ? 'light' : 'dark']
     ks.current = !compact ? 0 : Math.max(-2, Math.min(0, Math.log2((box.current.clientWidth || 1000) / 1000)))
     const m = new maplibregl.Map({
-      container: box.current, style: buildStyle(P), attributionControl: false,
-      bounds: CITY_BOUNDS, fitBoundsOptions: { padding: compact ? 10 : 24 },
-      minZoom: 12.4 + ks.current, maxZoom: 19, maxPitch: 65, dragRotate: interactive, interactive,
-      maxBounds: [[CITY_BOUNDS[0][0] - 0.03, CITY_BOUNDS[0][1] - 0.02], [CITY_BOUNDS[1][0] + 0.03, CITY_BOUNDS[1][1] + 0.02]],
-      fadeDuration: 0,
+      container: box.current, style: buildStyle(P, light), attributionControl: false,
+      bounds: boundsOf(requests), fitBoundsOptions: { padding: compact ? 20 : 48, maxZoom: 15 },
+      minZoom: 6, maxZoom: 19, maxPitch: 65, dragRotate: interactive, interactive,
+      maxBounds: PA_BOUNDS, fadeDuration: 0,
     })
     map.current = m
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
     m.scrollZoom.setWheelZoomRate(1 / 300)
     m.on('load', () => { setReady(true); fitCity(false) })
     m.on('zoom', () => setZoom(m.getZoom()))
     m.on('rotate', () => setBearing(m.getBearing()))
     m.on('pitchend', () => setTilt(m.getPitch() > 10))
     m.on('click', () => pickRef.current(null))
-    // static overlays: landmarks, street names, district names
+    // clicking a cluster zooms into it
+    m.on('click', 'cluster', async e => { const f = e.features[0]; const z = await m.getSource('reqs').getClusterExpansionZoom(f.properties.cluster_id); m.easeTo({ center: f.geometry.coordinates, zoom: Math.max(z, 12.8), duration: 600 }) })
+    m.on('click', 'single', e => m.easeTo({ center: e.features[0].geometry.coordinates, zoom: 14.5, duration: 600 }))
+    for (const l of ['cluster', 'single']) { m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' }); m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' }) }
     const add = (el, ll, opts = {}) => extras.current.push(new maplibregl.Marker({ element: el, ...opts }).setLngLat(ll).addTo(m))
-    for (const l of LANDMARKS) {
-      const el = document.createElement('div'); el.className = 'mv-lm'
-      el.innerHTML = `<span class="i">${renderToStaticMarkup(createElement(LM_ICON[l.kind] || Landmark, { size: 12, strokeWidth: 2.4 }))}</span><span class="t">${l.name}</span>`
-      add(el, toLL(l.x, l.y))
-    }
-    if (labels) {
-      for (const lb of cityGeo().labels) {
-        const el = document.createElement('div'); el.className = 'mv-street'; el.textContent = lb.name
-        add(el, lb.ll, { rotation: lb.rot, rotationAlignment: 'map', pitchAlignment: 'map' })
-      }
-      for (const d of DISTRICTS) {
-        const el = document.createElement('div'); el.className = 'mv-district'; el.textContent = d.name
-        add(el, toLL(d.label[0], d.label[1] + (d.north ? 60 : -50)), { pitchAlignment: 'map', rotationAlignment: 'viewport' })
-      }
-    }
     if (home) {
       const el = document.createElement('div'); el.className = 'mv-home'; el.innerHTML = '<i></i><b></b>'
       add(el, toLL(home.x, home.y))
@@ -174,6 +221,12 @@ export default function MapView({
     for (const [id, mk] of markers.current) if (!seen.has(id)) { mk.remove(); markers.current.delete(id) }
   }, [ranked, pick, selected, ready, theme, snow])
 
+  // cluster source mirrors the pins for region zooms
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    m.getSource('reqs')?.setData({ type: 'FeatureCollection', features: ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).map(({ q, p }) => ({ type: 'Feature', properties: { id: q.id, level: p.level }, geometry: { type: 'Point', coordinates: toLL(q.x, q.y) } })) })
+  }, [ranked, ready])
+
   // snow routes
   useEffect(() => {
     const m = map.current; if (!m || !ready) return
@@ -207,7 +260,7 @@ export default function MapView({
   const card = ranked.find(x => x.q.id === pick)
   const tipQ = !card && tip && ranked.find(x => x.q.id === tip)
   const ez = zoom - ks.current
-  const zc = ez < 13.5 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
+  const zc = ez < 12.6 ? 'z-region' : ez < 13.6 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
   const openCount = ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).length
 
   return (
@@ -221,7 +274,7 @@ export default function MapView({
             <button onClick={() => map.current?.zoomOut()} aria-label="Zoom out" title="Zoom out"><Minus size={17} /></button>
           </div>
           <div className="grp">
-            <button onClick={() => fitCity()} aria-label={home ? 'Back to my location' : 'Recenter'} title={home ? 'Back to my location' : 'Recenter on the city'}><LocateFixed size={16} /></button>
+            <button onClick={() => fitCity()} aria-label={home ? 'Back to my location' : 'Recenter'} title={home ? 'Back to my location' : 'Back to Pittsburgh'}><LocateFixed size={16} /></button>
             <button onClick={toggleTilt} className={tilt ? 'on' : ''} aria-label="Toggle 3D" title={tilt ? '2D view' : '3D view'}>{tilt ? <Square size={15} /> : <Box size={16} />}</button>
             {!compact && <button onClick={toggleFull} aria-label="Full screen" title={full ? 'Exit full screen' : 'Full screen'}>{full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>}
           </div>
