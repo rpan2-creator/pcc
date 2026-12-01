@@ -111,7 +111,7 @@ export function makeSeed() {
 
   hero({ id: 'REQ-2041', category: 'pothole', street: 'murray', t: 0.3, address: '1900 Murray Ave', status: 'new', upvotes: 22, createdAt: now - 4 * D - 3 * H,
     nearby: 'a school bus stop', confidence: 0.97,
-    reps: ['Deep pothole in front of 1900 Murray, right by the school bus stop', 'Pothole on Murray near the bus stop, kids walk around it into the road', 'Huge hole outside 1900 Murray Ave', 'Murray Ave pothole getting worse, water inside it now', 'Big pothole Elm St / school', 'Same pothole as last week on Elm, still there'] })
+    reps: ['Deep pothole in front of 1900 Murray, right by the school bus stop', 'Pothole on Murray near the bus stop, kids walk around it into the road', 'Huge hole outside 1900 Murray Ave', 'Murray Ave pothole getting worse, water inside it now', 'Big pothole Murray Ave by the bus stop', 'Same pothole as last week on Murray, still there'] })
   hero({ id: 'REQ-1877', category: 'tree', street: 'shady', t: 0.58, address: '2282 Shady Ave', status: 'accepted', upvotes: 9, createdAt: now - 1.6 * D,
     reps: ['Large branch down across the sidewalk on Shady Ave', 'Tree limb blocking half the sidewalk, people walking in the street'] })
   hero({ id: 'REQ-2050', category: 'signal', street: 'baum', t: 0.8, address: 'Baum Blvd & S Negley Ave', status: 'in_progress', upvotes: 31, createdAt: now - 5 * H, nearby: 'the UPMC Shadyside hospital corridor',

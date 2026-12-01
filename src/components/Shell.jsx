@@ -83,6 +83,57 @@ export function ThemeToggle() {
   return <button className="themetoggle" onClick={toggleTheme} aria-label={t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={t === 'dark' ? 'Light mode' : 'Dark mode'}>{t === 'dark' ? <Sun key="s" size={16} /> : <Moon key="m" size={16} />}</button>
 }
 
+// One case, followed across all three apps: where it is in the loop and who acts next.
+const LOOP = [
+  { k: 'report', label: 'Resident reports', icon: Smartphone, lane: 'res' },
+  { k: 'sort', label: 'Agent sorts & routes', icon: Sparkles, lane: 'ai' },
+  { k: 'book', label: 'City accepts & books', icon: Building2, lane: 'city' },
+  { k: 'fix', label: 'Crew fixes', icon: HardHat, lane: 'crew' },
+  { k: 'confirm', label: 'Resident confirms', icon: Check, lane: 'res' },
+]
+export function loopStage(q) {
+  const st = q.status
+  if (st === 'review') return { i: 1, next: 'Operations picks the right owner', app: 'City staff', to: '/ops/decisions' }
+  if (st === 'new') return { i: 2, next: `${q.dept === 'publicworks' ? 'Public Works' : 'The department'} accepts it`, app: 'City staff', to: q.dept === 'publicworks' ? `/dept/request/${q.id}` : `/ops/requests/${q.id}` }
+  if (st === 'accepted') return { i: 2, next: 'The department books a crew', app: 'City staff', to: q.dept === 'publicworks' ? `/dept/request/${q.id}` : `/ops/requests/${q.id}` }
+  if (st === 'scheduled') return { i: 3, next: q.blocked ? 'Department rebooks after the crew flag' : q.enRoute ? 'Crew checks in on site' : 'Crew starts the route', app: q.blocked ? 'City staff' : 'Crew app', to: q.blocked ? `/dept/request/${q.id}` : `/crew/job/${q.id}` }
+  if (st === 'in_progress') return { i: 3, next: 'Crew closes it with a photo', app: 'Crew app', to: `/crew/job/${q.id}` }
+  if (st === 'resolved') return { i: 4, next: 'A resident confirms the fix', app: 'Resident app', to: `/resident/issue/${q.id}` }
+  return { i: 5, next: 'Loop closed', app: 'City staff', to: `/ops/requests/${q.id}` }
+}
+export function LoopBar() {
+  const path = usePath()
+  const reqs = useStore(s => s.requests)
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem('pcc-loop') === '0' } catch { return false } })
+  const fromPath = (path.match(/REQ-\d+/) || [])[0]
+  const [pinned, setPinned] = useState(() => { try { return localStorage.getItem('pcc-follow') || 'REQ-2041' } catch { return 'REQ-2041' } })
+  const id = fromPath && reqs.some(q => q.id === fromPath) ? fromPath : pinned
+  const q = reqs.find(x => x.id === id)
+  useEffect(() => { if (fromPath && fromPath !== pinned && reqs.some(x => x.id === fromPath)) { setPinned(fromPath); try { localStorage.setItem('pcc-follow', fromPath) } catch {} } }, [fromPath])
+  if (!q) return null
+  const g = loopStage(q)
+  const toggle = v => { setHide(v); try { localStorage.setItem('pcc-loop', v ? '0' : '1') } catch {} }
+  if (hide) return <button className="loopbar-mini" onClick={() => toggle(false)}><span className="lp-dot" />Follow {q.id} across the apps</button>
+  const here = path.startsWith(g.to.split('?')[0])
+  return (
+    <div className="loopbar" key={q.id + q.status}>
+      <div className="lb-case"><span className="tiny muted">Following</span><b>{q.id}</b><span className="lb-what">{q.address}</span></div>
+      <div className="lb-steps">
+        {LOOP.map((st, i) => (
+          <div key={st.k} className={`lb-st ${st.lane} ${i < g.i ? 'done' : i === g.i ? 'cur' : ''}`}>
+            <span className="lb-i">{i < g.i ? <Check size={12} strokeWidth={3} /> : <st.icon size={12} />}</span><span className="lb-l">{st.label}</span>
+          </div>
+        ))}
+      </div>
+      <div className="lb-next">
+        {g.i < 5 ? <><span className="tiny muted">Next</span><b>{g.next}</b></> : <b style={{ color: 'var(--green)' }}>Loop closed · resident confirmed</b>}
+      </div>
+      {g.i < 5 && (here ? <span className="lb-here">You're here</span> : <Link to={g.to} className="btn sm primary">Open {g.app}<ArrowRight size={13} /></Link>)}
+      <button className="iconbtn" onClick={() => toggle(true)} aria-label="Hide case tracker"><X size={14} /></button>
+    </div>
+  )
+}
+
 export function TopBar({ role }) {
   const now = useStore(s => s.now)
   const storm = useStore(s => s.storm)
@@ -292,6 +343,7 @@ export default function Shell({ role, groups, children, agent = true }) {
   return (
     <div className={`app ${agent ? (open ? '' : 'agent-closed') : 'noagent'}`}>
       <TopBar role={role} />
+      <LoopBar />
       <SideNav role={role} groups={groups} />
       <main className="main">{children}</main>
       {agent && <AgentPanel role={role} open={open} setOpen={set} />}
@@ -305,7 +357,7 @@ export default function Shell({ role, groups, children, agent = true }) {
 function usePhoneScale() {
   const [sc, setSc] = useState(1)
   useEffect(() => {
-    const f = () => setSc(Math.min(1, Math.max(0.5, (window.innerHeight - 60 - 36) / 866)))
+    const f = () => setSc(Math.min(1, Math.max(0.45, (window.innerHeight - 60 - 50 - 36) / 866)))
     f(); addEventListener('resize', f); return () => removeEventListener('resize', f)
   }, [])
   return sc
@@ -337,6 +389,7 @@ export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) 
   return (
     <div className={`app noagent phoneonly ${mobile ? 'phonemode' : ''}`} style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
       <TopBar role={role} />
+      <LoopBar />
       <div className="resbg">
         <div className="resgrid">
           <aside className="resside">{left}<PhoneQR path={role === 'crew' ? '/crew' : '/resident'} label={role === 'crew' ? 'Open the crew app on your phone' : 'Open the resident app on your phone'} /></aside>
