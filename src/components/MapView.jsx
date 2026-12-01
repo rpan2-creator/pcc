@@ -4,7 +4,7 @@ import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Plus, Minus, LocateFixed, Maximize2, Minimize2, Box, Square, Navigation2, X, Cross, School, Landmark, Flame, ArrowRight } from 'lucide-react'
 import { useTheme } from '../theme.js'
-import { CATEGORIES, STREETS, districtName, toLL } from '../data/city.js'
+import { CATEGORIES, STREETS, DISTRICTS, districtName, toLL } from '../data/city.js'
 import { priorityOf, getState } from '../store.js'
 import { CAT_ICON, Photo } from './ui.jsx'
 import { ago } from '../format.js'
@@ -16,7 +16,7 @@ const FONT_R = ['Noto Sans Regular'], FONT_B = ['Noto Sans Bold']
 const PAL = {
   dark: {
     bg: '#16181c', land: '#191b20', park: '#16231d', wood: '#15201b', water: '#0b1520', waterLine: '#13263b',
-    minor: '#262a31', street: '#2c3038', major: '#363b45', motor: '#414755', casing: '#121418', rail: '#262a30',
+    minor: '#2b3038', street: '#333943', major: '#3f4652', motor: '#4d5563', casing: '#121418', rail: '#2a2e35',
     b0: '#1e2127', b1: '#2a2e36', label: '#8f96a1', labelMajor: '#b9bec7', halo: '#16181c', place: '#d5d9df', placeSub: '#7f8691',
     boundary: '#3a3f4a', poi: '#9aa1ab', light: 0.35,
   },
@@ -52,6 +52,7 @@ function buildStyle(P, light) {
     sources: {
       omt: { type: 'vector', url: `${OFM}/planet`, attribution: '© OpenStreetMap contributors · OpenFreeMap' },
       routes: { type: 'geojson', data: empty },
+      hoods: { type: 'geojson', data: { type: 'FeatureCollection', features: DISTRICTS.map(d => ({ type: 'Feature', properties: { name: d.name }, geometry: { type: 'Point', coordinates: d.ll } })) } },
       path: { type: 'geojson', data: empty },
       reqs: { type: 'geojson', data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 12, clusterProperties: { high: ['+', ['case', ['==', ['get', 'level'], 'high'], 1, 0]] } },
     },
@@ -82,15 +83,16 @@ function buildStyle(P, light) {
       },
       { id: 'water-name', type: 'symbol', source: 'omt', 'source-layer': 'water_name', layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': FONT_R, 'text-size': 12, 'symbol-placement': 'line', 'text-letter-spacing': 0.1 }, paint: { 'text-color': P.waterLine, 'text-halo-color': P.halo, 'text-halo-width': 1 } },
       { id: 'waterway-name', type: 'symbol', source: 'omt', 'source-layer': 'waterway', minzoom: 11, filter: ['==', ['get', 'class'], 'river'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': 12, 'symbol-placement': 'line', 'text-letter-spacing': 0.12 }, paint: { 'text-color': P.waterLine, 'text-halo-color': P.halo, 'text-halo-width': 1 } },
-      { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13.5, filter: ['match', ['get', 'class'], ['primary', 'secondary', 'tertiary', 'minor', 'trunk'], true, false],
+      { id: 'road-label', type: 'symbol', source: 'omt', 'source-layer': 'transportation_name', minzoom: 13, filter: ['match', ['get', 'class'], ['primary', 'secondary', 'tertiary', 'minor', 'trunk'], true, false],
         layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10, 18, 13], 'symbol-placement': 'line', 'text-max-angle': 30, 'symbol-spacing': 320 },
         paint: { 'text-color': ['match', ['get', 'class'], ['primary', 'secondary', 'trunk'], P.labelMajor, P.label], 'text-halo-color': P.halo, 'text-halo-width': 1.4 } },
       { id: 'poi-dot', type: 'circle', source: 'omt', 'source-layer': 'poi', minzoom: 15, filter: ['match', ['get', 'class'], ['hospital', 'school', 'college', 'town_hall', 'fire_station', 'police', 'library'], true, false], paint: { 'circle-radius': 3.5, 'circle-color': ['match', ['get', 'class'], 'hospital', '#FF6B6B', ['school', 'college', 'library'], '#5AA9FF', '#B0B6C0'], 'circle-stroke-color': P.halo, 'circle-stroke-width': 1.2 } },
       { id: 'poi-label', type: 'symbol', source: 'omt', 'source-layer': 'poi', minzoom: 15, filter: ['match', ['get', 'class'], ['hospital', 'school', 'college', 'town_hall', 'fire_station', 'police', 'library'], true, false],
         layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': 11, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-max-width': 9 }, paint: { 'text-color': P.poi, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
-      { id: 'place-hood', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 11.5, maxzoom: 16, filter: ['match', ['get', 'class'], ['suburb', 'neighbourhood', 'quarter'], true, false],
+      { id: 'place-hood', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 14.2, maxzoom: 16, filter: ['match', ['get', 'class'], ['suburb', 'neighbourhood', 'quarter'], true, false],
         layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9.5, 15, 12], 'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 6 },
         paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
+      { id: 'hood-label', type: 'symbol', source: 'hoods', minzoom: 11, maxzoom: 14.2, layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9.5, 14, 12.5], 'text-letter-spacing': 0.16, 'text-max-width': 8 }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.4, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 13.6, 1, 14.2, 0] } },
       { id: 'place-town', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 7.5, maxzoom: 13, filter: ['match', ['get', 'class'], ['town', 'village'], true, false],
         layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 12, 13] }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
       { id: 'place-city', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 12, filter: ['==', ['get', 'class'], 'city'],
@@ -174,7 +176,7 @@ export default function MapView({
     })
     map.current = m
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
-    m.scrollZoom.setWheelZoomRate(1 / 300)
+    m.scrollZoom.setWheelZoomRate(1 / 160)
     m.on('load', () => { if (compact) for (const l of ['cluster', 'cluster-halo', 'cluster-n', 'single']) m.setLayoutProperty(l, 'visibility', 'none'); setReady(true); fitCity(false); setZoom(m.getZoom()) })
     m.on('zoomend', () => setZoom(m.getZoom()))
     m.on('zoom', () => setZoom(m.getZoom()))
