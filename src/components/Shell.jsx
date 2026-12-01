@@ -1,5 +1,6 @@
+import QRCode from 'qrcode'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, Clock3, RotateCcw, PlayCircle, Truck, FastForward, Wrench, FlaskConical, X, ArrowRight, Sparkles, Check, ChevronLeft } from 'lucide-react'
+import { HardHat, Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, Clock3, RotateCcw, PlayCircle, Truck, FastForward, Wrench, FlaskConical, X, ArrowRight, Sparkles, Check, ChevronLeft } from 'lucide-react'
 import { useStore, dismissToast, undo, reset, triggerStorm, breakPlows, advance, repairPlows, setGuided, isOpen } from '../store.js'
 import { navigate, Link, usePath } from '../router.jsx'
 import { ROLES, Avatar, AgentMark, FeedIcon } from './ui.jsx'
@@ -28,18 +29,19 @@ export function Logo({ size = 30 }) {
 }
 
 export function PortalSwitch({ role }) {
-  const staff = role !== 'resident'
+  const kind = role === 'resident' ? 'res' : role === 'crew' ? 'crew' : 'staff'
   const path = usePath()
   const ref = useRef(), [knob, setKnob] = useState(null)
   useLayoutEffect(() => {
     const el = ref.current?.querySelector('a.on')
     if (el) setKnob({ left: el.offsetLeft, width: el.offsetWidth })
-  }, [role])
+  }, [kind])
   return (
-    <nav className="portal" ref={ref} aria-label="Switch portal">
-      {knob && <span className={`knob ${staff ? '' : 'res'}`} style={knob} />}
-      <Link to={staff ? path : '/ops'} className={staff ? 'on' : ''}><Building2 size={16} />City staff console</Link>
-      <Link to="/resident" className={!staff ? 'on res' : ''}><Smartphone size={16} />Resident app</Link>
+    <nav className="portal" ref={ref} aria-label="Switch app">
+      {knob && <span className={`knob ${kind}`} style={knob} />}
+      <Link to={kind === 'staff' ? path : '/ops'} className={kind === 'staff' ? 'on' : ''}><Building2 size={16} />City staff</Link>
+      <Link to="/resident" className={kind === 'res' ? 'on' : ''}><Smartphone size={16} />Resident app</Link>
+      <Link to="/crew" className={kind === 'crew' ? 'on' : ''}><HardHat size={16} />Crew app</Link>
     </nav>
   )
 }
@@ -71,7 +73,7 @@ export function RoleSwitcher({ role }) {
         <span className="who"><small>Signed in as</small><b>{r.name}</b></span>
         <ChevronDown size={15} style={{ color: 'var(--tx3)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
       </button>
-      {open && <div className="menu" role="menu">{group(['ops', 'dept', 'crew', 'council', 'systems'], 'City staff')}{group(['resident'], 'Residents')}</div>}
+      {open && <div className="menu" role="menu">{group(['ops', 'dept', 'council', 'systems'], 'City staff')}{group(['crew'], 'Field crews')}{group(['resident'], 'Residents')}</div>}
     </div>
   )
 }
@@ -309,14 +311,35 @@ function usePhoneScale() {
   return sc
 }
 
+// On a real phone (or with ?phone in the URL, which the QR codes use) only the app screen shows.
+function usePhoneMode() {
+  const q = () => /[?&]phone\b/.test(location.search) || matchMedia('(max-width: 600px)').matches
+  const [on, setOn] = useState(q)
+  useEffect(() => { const mq = matchMedia('(max-width: 600px)'); const f = () => setOn(q()); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f) }, [])
+  return on
+}
+
+export function PhoneQR({ path, label }) {
+  const [svg, setSvg] = useState('')
+  const url = `${location.origin}${path}?phone`
+  useEffect(() => { QRCode.toString(url, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#111318', light: '#0000' } }).then(setSvg) }, [url])
+  return (
+    <div className="qrcard">
+      <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div><b>{label}</b><small>Scan with your camera to open it full screen on your phone.</small></div>
+    </div>
+  )
+}
+
 export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) {
   const sc = usePhoneScale()
+  const mobile = usePhoneMode()
   return (
-    <div className="app noagent phoneonly" style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
+    <div className={`app noagent phoneonly ${mobile ? 'phonemode' : ''}`} style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
       <TopBar role={role} />
       <div className="resbg">
         <div className="resgrid">
-          <aside className="resside">{left}</aside>
+          <aside className="resside">{left}<PhoneQR path={role === 'crew' ? '/crew' : '/resident'} label={role === 'crew' ? 'Open the crew app on your phone' : 'Open the resident app on your phone'} /></aside>
           <div className="phone-fit" style={{ '--s': sc }}><div className="phone">
             <div className="notch" />
             <div className="screen">

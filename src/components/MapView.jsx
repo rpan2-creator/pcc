@@ -172,7 +172,8 @@ export default function MapView({
     map.current = m
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
     m.scrollZoom.setWheelZoomRate(1 / 300)
-    m.on('load', () => { setReady(true); fitCity(false) })
+    m.on('load', () => { setReady(true); fitCity(false); setZoom(m.getZoom()) })
+    m.on('zoomend', () => setZoom(m.getZoom()))
     m.on('zoom', () => setZoom(m.getZoom()))
     m.on('rotate', () => setBearing(m.getBearing()))
     m.on('pitchend', () => setTilt(m.getPitch() > 10))

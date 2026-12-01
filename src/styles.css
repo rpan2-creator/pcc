@@ -481,15 +481,19 @@ input[type=range] { width: 100%; accent-color: var(--tx); }
 @keyframes appin { from { opacity: 0; transform: translateX(10px); } }
 .sbar { height: calc(var(--ph) * .062); flex: none; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 26px 4px; font-size: 13px; font-weight: 700; }
 .sbar span:last-child { display: flex; gap: 5px; align-items: center; }
-@media (max-width: 600px) {
-  .resgrid { padding: 0; min-height: 100vh; display: block; }
-  .phone-fit { width: 100vw; height: 100dvh; }
-  .phone-fit > .phone { transform: none; }
-  .phone { --ph: 100vh; height: 100dvh; width: 100vw; aspect-ratio: auto; border-radius: 0; padding: 0; box-shadow: none; background: none; }
-  .phone .screen { border-radius: 0; }
-  .phone .notch { display: none; }
-  .app.phoneonly .topbar { display: none; }
-}
+.app.phonemode .topbar, .app.phonemode .resside, .app.phonemode ~ .demofab, .app.phonemode .sbar { display: none; }
+.app.phonemode .resgrid { padding: 0; min-height: 100dvh; display: block; }
+.app.phonemode .phone-fit { width: 100vw; height: 100dvh; }
+.app.phonemode .phone-fit > .phone { transform: none; }
+.app.phonemode .phone { --ph: 100dvh; height: 100dvh; width: 100vw; border-radius: 0; padding: 0; box-shadow: none; background: none; }
+.app.phonemode .phone .screen { border-radius: 0; padding-top: env(safe-area-inset-top); }
+.app.phonemode .phone .notch { display: none; }
+.qrcard { display: flex; align-items: center; gap: 14px; margin-top: 22px; padding: 12px; border-radius: 18px; background: var(--glass) padding-box, var(--edge-hi) border-box; border: 1px solid transparent; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+.qrcard .qr { flex: none; width: 92px; height: 92px; padding: 8px; border-radius: 12px; background: #fff; box-shadow: 0 6px 18px -10px rgba(0,0,0,.4); transition: transform .3s var(--ease); }
+.qrcard:hover .qr { transform: scale(1.06) rotate(-2deg); }
+.qrcard .qr svg { width: 100%; height: 100%; display: block; }
+.qrcard b { display: block; font-size: 13.5px; }
+.qrcard small { display: block; margin-top: 3px; font-size: 12px; color: var(--tx3); line-height: 1.4; }
 .apphead { display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px; min-height: 48px; }
 .apphead b { font-size: 17px; font-weight: 750; letter-spacing: -0.015em; }
 .apphead .iconbtn { color: #111318; }
