@@ -60,8 +60,8 @@ export function RoleSwitcher({ role }) {
       {keys.map(k => { const x = ROLES[k]; return (
         <button key={k} className={`mi ${k === role ? 'on' : ''}`} onClick={() => { navigate(x.home); setOpen(false) }}>
           <Avatar role={k} size={34} />
-          <span><b>{x.name}</b><span>{x.title}</span></span>
-          {k === role ? <Check size={16} color="var(--mint)" /> : <span />}
+          <span className="mi-t"><b>{x.name} · {x.title}</b><small>{x.does}</small></span>
+          {k === role ? <Check size={16} /> : <span className="mi-x" />}
         </button>
       ) })}
     </>
@@ -73,7 +73,7 @@ export function RoleSwitcher({ role }) {
         <span className="who"><small>Signed in as</small><b>{r.name}</b></span>
         <ChevronDown size={15} style={{ color: 'var(--tx3)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
       </button>
-      {open && <div className="menu" role="menu">{group(['ops', 'dept', 'council', 'systems'], 'City staff')}{group(['crew'], 'Field crews')}{group(['resident'], 'Residents')}</div>}
+      {open && <div className="menu" role="menu"><div className="menu-note">Demo: see the same city through each person's eyes. Each one only sees what their job needs.</div>{group(['ops', 'dept', 'council', 'systems'], 'City staff app')}{group(['crew'], 'Crew app')}{group(['resident'], 'Resident app')}</div>}
     </div>
   )
 }

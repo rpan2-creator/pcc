@@ -44,8 +44,9 @@ const COLS = [
 function Queue({ s }) {
   const all = deptQueue(s, DEPT)
   const [why, setWhy] = useState(null)
-  const [kind, setKind] = useState('all')
-  const list = all.filter(x => kind === 'all' || (kind === 'snow' ? x.q.category === 'snow' : x.q.category !== 'snow'))
+  // snow streets are run from Winter operations, not card by card
+  const list = all.filter(x => x.q.category !== 'snow')
+  const snowN = all.length - list.length
   const crews = s.crews.filter(c => c.dept === DEPT)
   const free = crews.filter(c => c.status === 'available')
   const fixed = s.requests.filter(r => r.dept === DEPT && ['resolved', 'closed'].includes(r.status) && (r.resolvedAt || r.closedAt) && s.now - (r.resolvedAt || r.closedAt) < 7 * D)
@@ -53,12 +54,12 @@ function Queue({ s }) {
   return (
     <div className="page" style={{ maxWidth: 1480 }}>
       <div className="pagehead">
-        <div><h1>Morning, Marcus</h1><p>Already merged and ranked by risk, votes and wait.</p></div>
+        <div><h1>Public Works work queue</h1><p>Potholes, sidewalks and street repairs, already merged and ranked by the agent.</p></div>
         <div className="actions">
           <Link to="/crew" className="btn"><HardHat size={15} />Crew app</Link>
-          <div className="seg">{[['all', 'All work'], ['road', 'Streets'], ['snow', 'Snow']].map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>)}</div>
         </div>
       </div>
+      {snowN > 0 && <Link to="/dept/winter" className="callout warn" style={{ marginBottom: 14, alignItems: 'center' }}><Snowflake size={17} style={{ flex: 'none' }} /><span style={{ flex: 1 }}><b>Snow emergency.</b> {snowN} streets are handled in the plow plan, not here.</span><span className="btn sm">Winter operations<ArrowRight size={13} /></span></Link>}
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card kpi spot"><div className="l"><Sparkles size={14} />New from the AI</div><div className="v"><Num value={all.filter(x => x.q.status === 'new').length} /></div><div className="d">{s.stats.merged} duplicate reports already merged</div></div>
         <div className="card kpi spot"><div className="l"><Users size={14} />Crews free now</div><div className="v"><Num value={free.length} /><span style={{ fontSize: 16, color: 'var(--tx3)' }}> / {crews.length}</span></div><div className="d">{free.map(c => c.name.replace('Public Works ', '')).join(', ') || 'All crews busy'}</div></div>

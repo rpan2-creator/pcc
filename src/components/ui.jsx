@@ -5,12 +5,12 @@ import { CATEGORIES, DEPARTMENTS } from '../data/city.js'
 import { STAGES, STAGE_IX, STATUS_LABEL } from '../store.js'
 
 export const ROLES = {
-  ops: { key: 'ops', icon: Building2, name: 'Dana Reyes', title: 'City operations manager', short: 'Operations', color: '#5A4BD1', home: '/ops', desc: 'Watches the whole city, decides what the AI is unsure about, approves big plans' },
-  dept: { key: 'dept', icon: ClipboardList, name: 'Marcus Lee', title: 'Public Works manager', short: 'Public Works', color: '#B2662E', home: '/dept', desc: 'Accepts work, books crews, closes jobs with proof' },
-  crew: { key: 'crew', icon: HardHat, name: 'Tom Brennan', title: 'Public Works crew 2 lead', short: 'Field crew', color: '#C27200', home: '/crew', desc: 'Gets the day\'s jobs in order, checks in, closes each one with a photo' },
-  council: { key: 'council', icon: Landmark, name: 'James Ortiz', title: 'City council member', short: 'City council', color: '#A8693A', home: '/council', desc: 'Reads city health, equity and where money goes' },
-  systems: { key: 'systems', icon: Plug, name: 'IT administrator', title: 'Connected city systems', short: 'Integrations', color: '#4A4A55', home: '/systems', desc: 'Sees how PCC connects to existing city software' },
-  resident: { key: 'resident', icon: Smartphone, name: 'Priya Shah', title: 'Resident of Squirrel Hill', short: 'Resident app', color: '#2C73D2', home: '/resident', desc: 'Reports problems, votes, follows them to the fix' },
+  ops: { does: 'Runs the whole city\'s queue. Decides when the AI is unsure.', key: 'ops', icon: Building2, name: 'Dana Reyes', title: 'City operations manager', short: 'Operations', color: '#5A4BD1', home: '/ops', desc: 'Watches the whole city, decides what the AI is unsure about, approves big plans' },
+  dept: { does: 'Owns potholes, sidewalks and snow. Accepts work, books crews.', key: 'dept', icon: ClipboardList, name: 'Marcus Lee', title: 'Public Works manager', short: 'Public Works', color: '#B2662E', home: '/dept', desc: 'Accepts work, books crews, closes jobs with proof' },
+  crew: { does: 'Drives the route, fixes it, closes with a photo.', key: 'crew', icon: HardHat, name: 'Tom Brennan', title: 'Public Works crew 2 lead', short: 'Field crew', color: '#C27200', home: '/crew', desc: 'Gets the day\'s jobs in order, checks in, closes each one with a photo' },
+  council: { does: 'Reads city health and repeat problems. View only.', key: 'council', icon: Landmark, name: 'James Ortiz', title: 'City council member', short: 'City council', color: '#A8693A', home: '/council', desc: 'Reads city health, equity and where money goes' },
+  systems: { does: 'Checks the links to 311, work orders and GIS.', key: 'systems', icon: Plug, name: 'IT administrator', title: 'Connected city systems', short: 'Integrations', color: '#4A4A55', home: '/systems', desc: 'Sees how PCC connects to existing city software' },
+  resident: { does: 'Reports problems, votes, confirms fixes.', key: 'resident', icon: Smartphone, name: 'Priya Shah', title: 'Resident of Squirrel Hill', short: 'Resident app', color: '#2C73D2', home: '/resident', desc: 'Reports problems, votes, follows them to the fix' },
 }
 
 export function Avatar({ role, size = 30 }) {
