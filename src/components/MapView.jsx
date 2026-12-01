@@ -134,7 +134,7 @@ const iconSvg = c => (iconCache[c] ||= renderToStaticMarkup(createElement(CAT_IC
 
 export default function MapView({
   requests = [], selected, onSelect, snow, now, height = 460, theme: themeProp, home, legend = true,
-  labels = true, total, path, stops, initial = 'city', compact = false, tags = true, interactive = true, onPick,
+  labels = true, total, path, stops, forcePins = false, initial = 'city', compact = false, tags = true, interactive = true, onPick,
 }) {
   const wrap = useRef(null), box = useRef(null), map = useRef(null)
   const markers = useRef(new Map()), extras = useRef([])
@@ -272,7 +272,7 @@ export default function MapView({
   const card = ranked.find(x => x.q.id === pick)
   const tipQ = !card && tip && ranked.find(x => x.q.id === tip)
   const ez = zoom - ks.current
-  const zc = !compact && ez < 12.6 ? 'z-region' : ez < 13.6 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
+  const zc = forcePins ? (ez < 15.5 ? 'z-mid' : 'z-near') : !compact && ez < 12.6 ? 'z-region' : ez < 13.6 ? 'z-far' : ez < 15.5 ? 'z-mid' : ez < 16.6 ? 'z-near' : 'z-close'
   const openCount = ranked.filter(x => !['resolved', 'closed'].includes(x.q.status)).length
 
   return (

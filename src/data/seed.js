@@ -128,7 +128,7 @@ export function makeSeed() {
     hero({ id: 'REQ-2056', category: 'flood', street: 'greenfield', t: 0.24, address: '538 Greenfield Ave', status: 'review', upvotes: 3, createdAt: now - 7 * H, confidence: 0.62,
       reps: ['Big branch fell into the storm drain, water backing up onto the road'] }),
     hero({ id: 'REQ-2058', category: 'streetlight', street: 'centre', t: 0.4, address: 'Centre Ave & N Craig St', status: 'review', upvotes: 5, createdAt: now - 3 * H, confidence: 0.71,
-      reps: ['The light at College and Main keeps flashing, not sure if it is the street light or the signal'] }),
+      reps: ['The light at Centre and Craig keeps flashing, not sure if it is the street light or the signal'] }),
     hero({ id: 'REQ-2060', category: 'graffiti', street: 'smallman', t: 0.41, address: 'Smallman St under the 16th Street Bridge', status: 'review', upvotes: 2, createdAt: now - 2 * H, confidence: 0.74,
       reps: ['Spray paint on the wall under the 16th Street Bridge'] }),
   ]

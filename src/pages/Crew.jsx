@@ -293,7 +293,7 @@ function CrewMap({ s, todo }) {
     <>
       <Head title="Today's route" sub={`${todo.length} stops · ${todo.reduce((a, q, i) => a + (i ? km(todo[i - 1], q) : 0), 0).toFixed(1)} km`} />
       <div style={{ padding: '0 12px 16px' }}>
-        <div className="jobmap"><MapView requests={todo} path={todo} stops={stops} now={s.now} height={470} theme="light" compact legend={false} tags={false} onSelect={id => navigate(`/crew/job/${id}`)} /></div>
+        <div className="jobmap"><MapView requests={todo} path={todo} stops={stops} forcePins now={s.now} height={470} theme="light" compact legend={false} tags={false} onSelect={id => navigate(`/crew/job/${id}`)} /></div>
         <div className="routestrip">{todo.map((q, i) => <button key={q.id} onClick={() => navigate(`/crew/job/${q.id}`)}><span className="jn">{i + 1}</span>{q.address}</button>)}</div>
       </div>
     </>
