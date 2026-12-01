@@ -160,6 +160,18 @@ export function makeSeed() {
     requests.filter(q => ['scheduled', 'in_progress'].includes(q.status) && !q.crew).sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
       .forEach(q => { const cs = byDept[q.dept]; if (cs) q.crew = cs[k++ % cs.length].id }) }
 
+  // crew 2 closed a few jobs yesterday, and dispatch has notes about today's route
+  requests.filter(q => q.status === 'closed' && q.dept === 'publicworks').slice(0, 4).forEach((q, i) => {
+    q.crew = 'C-PW2'; q.resolvedAt = now - (16 + i * 3) * H; q.closedAt = q.resolvedAt + 5 * H; q.afterPhoto = true
+    q.fixNote = ['Cut out and filled with hot asphalt, compacted.', 'Ground down the lifted slab edge.', 'Cold patch, will be resurfaced in spring.', 'Filled and sealed the edges.'][i]
+  })
+  const pw2 = requests.filter(q => q.crew === 'C-PW2' && ['scheduled', 'in_progress'].includes(q.status))
+  const dispatch = pw2.slice(0, 3).map((q, i) => ({
+    id: `F-9${i}`, at: now - (40 + i * 35) * 60e3, kind: i === 1 ? 'priority' : 'schedule', actor: i === 1 ? 'agent' : 'Marcus Lee', reqId: q.id, tool: i === 1 ? null : 'Work order system',
+    text: i === 0 ? `Marcus Lee added ${q.address} to Public Works crew 2's route` : i === 1 ? `Moved ${q.address} up your route: ${q.reports.length} residents waiting` : `Marcus Lee: bring cold patch for ${q.address}, hot mix plant opens late`,
+    why: i === 1 ? 'More reports came in overnight.' : 'Dispatch note from Public Works.',
+  }))
+
   const plows = Array.from({ length: 8 }, (_, i) => ({ id: `P-0${i + 1}`, driver: ['G. Ruiz', 'F. Byrne', 'N. Petrov', 'O. Mensah', 'C. Holt', 'V. Sato', 'Y. Amari', 'W. Dunn'][i], status: 'ready' }))
 
   const feed = [
@@ -176,7 +188,7 @@ export function makeSeed() {
 
   return {
     version: 7, now, requests, reports, residents: [...residents, priya], priya: priya.id, crews, plows,
-    feed, audit: feed.map(f => ({ ...f, id: 'A' + f.id.slice(1) })), proposals: [], toasts: [],
+    feed, audit: [...dispatch.map(f => ({ ...f, id: 'A' + f.id.slice(1) })), ...feed.map(f => ({ ...f, id: 'A' + f.id.slice(1) }))].sort((a, b) => b.at - a.at), proposals: [], toasts: [],
     rules: { weights: { safety: 35, community: 15, age: 20, resources: 15, equity: 15 }, threshold: 80, equityGap: 1.0, autoMerge: true, autoNotify: true },
     storm: null, stats: { merged: 38, routed: 52, nudges: 6, notified: 71 },
     following: ['REQ-2041'], upvoted: [], downvoted: [], seq: 3000, running: null, guided: null,

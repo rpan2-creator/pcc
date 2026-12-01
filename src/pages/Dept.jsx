@@ -3,7 +3,7 @@ import { KanbanSquare, Map as MapIcon, HardHat, Users, Snowflake, ThumbsUp, Info
 import Shell from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
 import { LiveMap } from './Ops.jsx'
-import { useStore, deptQueue, etaOf, accept, triggerStorm, breakPlows, repairPlows, crewFix } from '../store.js'
+import { useStore, deptQueue, etaOf, accept, triggerStorm, breakPlows, repairPlows, crewFix, previewPlan } from '../store.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { Priority, WhyModal, AgentMark, Photo, CatIcon, Status, Num } from '../components/ui.jsx'
 import { EXTRA } from '../data/photos.js'
@@ -158,19 +158,49 @@ function Crews({ s }) {
 }
 
 function Winter({ s }) {
-  if (!s.storm) return (
-    <div className="page" style={{ maxWidth: 1100 }}>
-      <div className="pagehead"><div><h1>No snow emergency right now</h1><p>The AI plans plow routes and posts a time for every street.</p></div></div>
-      <div className="card" style={{ overflow: 'hidden', display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-        <Photo src={EXTRA.plow.src} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%', minHeight: 260 }} />
-        <div style={{ padding: 28, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
-          <b style={{ fontSize: 20, letterSpacing: '-.02em' }}>Last January, 3 of 8 plows broke mid-storm.</b>
-          <p className="dim" style={{ lineHeight: 1.55 }}>Residents called 311 thousands of times because nobody knew when their street would be cleared. PCC re-plans around broken plows and tells every street its new time, after a person approves.</p>
-          <div><button className="btn primary lg" onClick={triggerStorm}><CloudSnow size={17} />Start the demo snowstorm</button></div>
+  if (!s.storm) {
+    const prev = previewPlan(s)
+    const routes = [...prev.routes].sort((a, b) => a.order - b.order)
+    return (
+      <div className="page wide">
+        <div className="pagehead">
+          <div><h1>Winter operations</h1><p>Ready. {s.plows.length} plows, {routes.length} streets with a plow order already planned.</p></div>
+          <div className="actions"><button className="btn primary" onClick={triggerStorm}><CloudSnow size={15} />Declare snow emergency</button></div>
+        </div>
+        <div className="wx card hl">
+          <span className="wxi"><CloudSnow size={26} /></span>
+          <div style={{ flex: 1 }}>
+            <div className="row" style={{ gap: 8 }}><AgentMark size="sm" /><b>Snow expected tomorrow night · 3–5 in</b><span className="pill warn">Demo forecast</span></div>
+            <p className="small dim" style={{ marginTop: 6 }}>When you declare an emergency, the agent merges reports by street, starts the plan below and posts a time for every street on the resident map.</p>
+          </div>
+          <button className="btn" onClick={triggerStorm}>Run the demo storm<ArrowRight size={14} /></button>
+        </div>
+        <div className="grid two-col" style={{ '--a': '1.4fr', marginTop: 14 }}>
+          <div className="card" style={{ overflow: 'hidden' }}>
+            <div className="cardhead"><h3>Planned plow order</h3><span className="sub">green first, red last</span></div>
+            <div style={{ padding: 8 }}><MapView requests={[]} snow={{ ...prev, routes: prev.routes.map(r => ({ ...r, end: r.end - 6 * 36e5 })) }} now={s.now} height={520} tags={false} /></div>
+          </div>
+          <div className="grid">
+            <div className="card">
+              <div className="cardhead"><Truck size={15} /><h3>Fleet</h3><span className="right pill ok">{s.plows.filter(p => p.status !== 'broken').length} of {s.plows.length} ready</span></div>
+              <div className="fleet">{s.plows.map(p => <div key={p.id} className={p.status === 'broken' ? 'down' : ''}><Truck size={16} /><b>{p.id}</b><span>{p.driver}</span><i>{p.status === 'broken' ? 'In the shop' : 'Ready'}</i></div>)}</div>
+            </div>
+            <div className="card">
+              <div className="cardhead"><AgentMark size="sm" /><h3>Order the agent will use</h3></div>
+              {routes.slice(0, 7).map((r, i) => (
+                <div key={r.street} className="urow">
+                  <span className="jn" style={{ background: 'var(--tx)', color: 'var(--bg)' }}>{r.order}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}><b>{r.name}</b><span>{r.kind === 'emergency' ? 'Emergency route' : r.kind === 'arterial' ? 'Main road' : 'Residential'}{r.critical ? ' · hospital corridor' : ''}</span></div>
+                  <span className="tiny muted">{r.plow}</span>
+                </div>
+              ))}
+              <div className="tiny muted" style={{ padding: '10px 14px' }}>Emergency routes and the hospital corridor first, then main roads, then side streets with the most reports. Fairness breaks ties.</div>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
-  )
+    )
+  }
   const plan = s.storm.plan
   const pending = s.proposals.find(p => p.status === 'pending' && p.kind === 'replan')
   const working = s.plows.filter(p => p.status !== 'broken').length

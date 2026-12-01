@@ -115,6 +115,8 @@ export function LoopBar() {
   const toggle = v => { setHide(v); try { localStorage.setItem('pcc-loop', v ? '0' : '1') } catch {} }
   if (hide) return <button className="loopbar-mini" onClick={() => toggle(false)}><span className="lp-dot" />Follow {q.id} across the apps</button>
   const here = path.startsWith(g.to.split('?')[0])
+  const curApp = path.startsWith('/resident') ? 'Resident app' : path.startsWith('/crew') ? 'Crew app' : 'City staff'
+  const label = g.app === curApp ? 'Go to this step' : `Switch to ${g.app}`
   return (
     <div className="loopbar" key={q.id + q.status}>
       <div className="lb-case"><span className="tiny muted">Following</span><b>{q.id}</b><span className="lb-what">{q.address}</span></div>
@@ -128,7 +130,7 @@ export function LoopBar() {
       <div className="lb-next">
         {g.i < 5 ? <><span className="tiny muted">Next</span><b>{g.next}</b></> : <b style={{ color: 'var(--green)' }}>Loop closed · resident confirmed</b>}
       </div>
-      {g.i < 5 && (here ? <span className="lb-here">You're here</span> : <Link to={g.to} className="btn sm primary">Open {g.app}<ArrowRight size={13} /></Link>)}
+      {g.i < 5 && (here ? <span className="lb-here">You're here</span> : <Link to={g.to} className="btn sm primary">{label}<ArrowRight size={13} /></Link>)}
       <button className="iconbtn" onClick={() => toggle(true)} aria-label="Hide case tracker"><X size={14} /></button>
     </div>
   )

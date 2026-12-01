@@ -176,7 +176,7 @@ function NeedCard({ icon, c, title, why, to, tone }) {
   return (
     <Link to={to} className={`needcard ${tone || ''}`}>
       {c ? <CatIcon c={c} size={36} /> : <span className="ni">{icon}</span>}
-      <div style={{ flex: 1, minWidth: 0 }}><b>{title}</b><span>{why}</span></div>
+      <div className="nc-t"><b>{title}</b><small>{why}</small></div>
       <span className="btn sm primary">Decide</span>
     </Link>
   )

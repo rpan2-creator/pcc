@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
 import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, addressOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v10'
+const KEY = 'pcc-state-v11'
 const H = 3600e3, D = 24 * H
 
 let state = load()
@@ -454,6 +454,7 @@ export function editMessageAndSend(id, text, actor) {
 // ---------------- snow ----------------
 const ROUTE_HOURS = { emergency: 1.5, arterial: 2, residential: 2.5 }
 const KIND_RANK = { emergency: 0, arterial: 1, residential: 2 }
+export function previewPlan(s) { return planRoutes(s, s.plows.filter(p => p.status !== 'broken').length, s.now + 6 * 36e5) }
 function planRoutes(s, plows, startAt) {
   const counts = {}
   s.requests.filter(q => q.category === 'snow' && isOpen(q)).forEach(q => { counts[q.street] = (counts[q.street] || 0) + q.reports.length })
