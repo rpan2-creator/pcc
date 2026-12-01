@@ -1050,7 +1050,7 @@ body:has(.landing) .backdrop { opacity: .5; }
 .btn:hover { background: linear-gradient(180deg, rgba(var(--ink), .11), rgba(var(--ink), .045)); }
 .btn.ghost { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .btn.ghost:hover { background: var(--hover); }
-.btn.primary { position: relative; border: 1px solid transparent; background: linear-gradient(180deg, color-mix(in srgb, var(--pri-bg) 88%, #fff 12%), var(--pri-bg)) padding-box, var(--iri) border-box; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 22px -12px rgba(0,0,0,.55); }
+.btn.primary { position: relative; border: 1px solid transparent; background: var(--pri-bg) padding-box, var(--iri) border-box; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 22px -12px rgba(0,0,0,.55); }
 [data-theme="dark"] .btn.primary { box-shadow: inset 0 1px 0 #fff, inset 0 -2px 4px rgba(0,0,0,.08), 0 10px 26px -12px rgba(180,190,255,.35); }
 
 /* phone screen: soft ground so glass reads */
@@ -1127,3 +1127,47 @@ body:has(.landing) .backdrop { opacity: .5; }
 .whylist div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--tx2); }
 .whylist .lucide-x { color: var(--red); } .whylist .lucide-check { color: var(--green); }
 @container main (max-width: 1000px) { .funnel { grid-template-columns: repeat(3, 1fr); } }
+
+/* ======================= overview v3: agent briefing ======================= */
+.brief { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+@container main (max-width: 1000px) { .brief { grid-template-columns: 1fr; } }
+.brief-l { padding: 18px; }
+.brief-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.brief-stats > div { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; padding: 12px; border-radius: 16px; background: rgba(var(--ink), .04); transition: transform .25s var(--ease), background .2s; }
+.brief-stats > div:hover { transform: translateY(-2px); background: rgba(var(--ink), .07); }
+.brief-stats svg { grid-row: span 2; color: var(--tx3); }
+.brief-stats b { font-size: 22px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.brief-stats span { font-size: 11.5px; color: var(--tx3); }
+.brief-feed { margin-top: 14px; display: grid; gap: 2px; }
+.bf { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 0 -10px; border-radius: 12px; font-size: 13px; color: var(--tx2); transition: background .2s, color .2s; }
+.bf:hover { background: var(--hover); color: var(--tx); }
+.bf svg { color: var(--tx3); flex: none; }
+.bf span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bf time { font-size: 11.5px; color: var(--tx3); flex: none; }
+.needs { padding: 6px 10px 12px; display: grid; gap: 6px; }
+.needcard { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: rgba(var(--ink), .035); transition: transform .2s var(--ease), background .2s; }
+.needcard:hover { transform: translateX(3px); background: rgba(var(--ink), .065); }
+.needcard b { display: block; font-size: 13.5px; } .needcard span:not(.btn):not(.ni) { display: block; font-size: 12px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.needcard .ni { width: 36px; height: 36px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgba(255,159,10,.14); color: var(--amber); }
+.urow { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-top: 1px solid var(--line); transition: background .2s; }
+.urow:hover { background: var(--hover); }
+.urow b { display: block; font-size: 13.5px; } .urow span:not(.pill):not(.row):not(.dot) { display: block; font-size: 12px; color: var(--tx3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.urow .go { color: var(--tx3); transition: transform .25s var(--ease); } .urow:hover .go { transform: translateX(3px); color: var(--tx); }
+.rtabs { display: flex; gap: 2px; padding: 8px 10px 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.rtabs button { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 12px; border: 0; background: transparent; color: var(--tx3); font-size: 13px; font-weight: 650; cursor: pointer; white-space: nowrap; transition: color .2s; }
+.rtabs button:hover { color: var(--tx); }
+.rtabs button.on { color: var(--tx); }
+.rtabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--tx); animation: grow .35s var(--ease); }
+.rtabs .n { min-width: 20px; height: 19px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: 11px; background: rgba(var(--ink), .07); color: var(--tx2); }
+.rtabs button.on .n { background: var(--tx); color: var(--bg); }
+.rfilters { display: flex; align-items: center; gap: 8px; padding: 12px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.rsearch { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; width: min(340px, 100%); border-radius: 99px; background: rgba(var(--ink), .05); color: var(--tx3); transition: box-shadow .2s, background .2s; }
+.rsearch:focus-within { background: rgba(var(--ink), .08); box-shadow: 0 0 0 2px rgba(120,140,255,.25); }
+.rsearch input { flex: 1; border: 0; outline: 0; background: transparent; color: var(--tx); font-size: 13px; }
+.rsearch button { border: 0; background: none; color: var(--tx3); cursor: pointer; display: grid; place-items: center; }
+.rsel { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 6px 0 12px; border-radius: 99px; background: rgba(var(--ink), .05); font-size: 12px; color: var(--tx3); cursor: pointer; }
+.rsel select { border: 0; outline: 0; background: transparent; color: var(--tx); font-size: 12.5px; font-weight: 650; cursor: pointer; padding-right: 4px; }
+.rsel select option { color: #111; }
+.sig { display: inline-flex; align-items: center; gap: 3px; margin-right: 10px; }
+.rtable .rwhy { opacity: 0; transition: opacity .2s; }
+.rtable tr:hover .rwhy { opacity: 1; }
