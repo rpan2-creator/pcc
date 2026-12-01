@@ -151,7 +151,7 @@ function NextCard({ s, q, crew }) {
           <div className="nj-k"><span className="jn">1</span>Up next<span className="spacer" /><span className="stp" style={{ color: st.c, background: st.c + '18' }}>{st.label}</span></div>
           <b>{CATEGORIES[q.category].label}</b>
           <div className="tiny muted" style={{ marginTop: 2 }}>{q.address} · {districtName(q.district)}</div>
-          <div className="row tiny" style={{ gap: 10, marginTop: 6 }}><span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span><span className="muted">{q.reports.length} reports</span></div>
+          <div className="row tiny" style={{ gap: 10, marginTop: 6 }}><span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span><span className="muted">{q.reports.length} report{q.reports.length === 1 ? "" : "s"}</span></div>
         </div>
       </div>
       <button className="lbtn primary block" style={{ marginTop: 12, height: 48 }} onClick={act[1]}>{st.k === 'todo' ? <Navigation size={16} /> : st.k === 'route' ? <MapPin size={16} /> : <Hammer size={16} />}{act[0]}</button>
