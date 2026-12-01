@@ -87,11 +87,13 @@ export default function Landing() {
       <nav className={`lnav ${scrolled ? 'scrolled' : ''}`}>
         <Link to="/" className="row" style={{ gap: 10 }}><Logo size={30} /><b style={{ fontSize: 16, letterSpacing: '-.01em' }}>PCC</b><span className="tiny muted" style={{ marginLeft: 2 }}>Public Complaint Coordinator</span></Link>
         <span className="spacer" />
+        <a href="#why" className="btn ghost sm">Why</a>
         <a href="#how" className="btn ghost sm">How it works</a>
         <a href="#problems" className="btn ghost sm">What it covers</a>
         <a href="#health" className="btn ghost sm">City health</a>
         <ThemeToggle />
         <Link to="/resident" className="btn sm"><Smartphone size={14} />Resident app</Link>
+        <Link to="/crew" className="btn sm"><HardHat size={14} />Crew app</Link>
         <Link to="/ops" className="btn sm primary"><Building2 size={14} />Staff console</Link>
       </nav>
 
@@ -106,9 +108,9 @@ export default function Landing() {
           <div className="hero-portals">
             <Link to="/ops" className="hp spot"><span className="pi"><Building2 size={22} /></span><span><b>City staff console</b><small>Operations, departments, council</small></span><ArrowRight className="go" size={18} /></Link>
             <Link to="/resident" className="hp res spot"><span className="pi"><Smartphone size={22} /></span><span><b>Resident app</b><small>Report, vote, track a fix</small></span><ArrowRight className="go" size={18} /></Link>
+            <Link to="/crew" className="hp crew spot"><span className="pi"><HardHat size={22} /></span><span><b>Crew app</b><small>Route, fix, close with a photo</small></span><ArrowRight className="go" size={18} /></Link>
           </div>
           <div className="row" style={{ gap: 8, marginTop: 18, justifyContent: 'center' }}>
-            <Link to="/crew" className="btn ghost" style={{ color: 'var(--tx2)' }}><HardHat size={14} />Field crew app</Link>
             <button className="btn ghost" style={{ color: 'var(--tx2)' }} onClick={demo}><Play size={14} />Play the guided demo</button>
           </div>
         </div>
@@ -131,6 +133,16 @@ export default function Landing() {
             <Link key={t} to={to} className="card whocard spot lift"><span className="wi"><I size={20} /></span><span><b>{t}</b><small>{p}</small></span><ArrowRight size={16} className="go" /></Link>
           ))}
         </div>
+      </section>
+
+      <section className="lsec reveal" id="why">
+        <h2>Cities are drowning in reports</h2>
+        <div className="stats3">
+          <a className="card stat spot lift" href="https://www.nyc.gov/assets/operations/downloads/pdf/pmmr2024/311.pdf" target="_blank" rel="noreferrer"><b>3.4M+</b><span>service requests completed a year</span><small>New York City 311</small></a>
+          <a className="card stat spot lift" href="https://abc7chicago.com/society/i-team-dial-3-1-1/8125616/" target="_blank" rel="noreferrer"><b>~1M</b><span>311 complaints in one year, 9% still open</span><small>Chicago, 2019–20</small></a>
+          <a className="card stat spot lift" href="https://engage.pittsburghpa.gov/neighborhood-services-hub" target="_blank" rel="noreferrer"><b>100K+</b><span>service requests a year, handled by a small team</span><small>Pittsburgh 311</small></a>
+        </div>
+        <p className="lead" style={{ marginTop: 18 }}>Reports arrive by phone, app, web, email and social media, and the loop back to residents breaks. Chicago's Inspector General recommended clearer public information on request status in a 2026 audit.</p>
       </section>
 
       <section className="lsec reveal" id="how">

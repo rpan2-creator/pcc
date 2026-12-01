@@ -1201,3 +1201,11 @@ body:has(.landing) .backdrop { opacity: .5; }
 .resbg, .resgrid { min-height: calc(100vh - 110px); }
 @media (max-width: 1280px) { .lb-l { display: none; } .lb-st { flex: 0 1 auto; } .lb-st::after { width: 18px; flex: none; } }
 .app.phonemode { grid-template-rows: 1fr; }
+.hero-portals { grid-template-columns: repeat(3, 1fr); max-width: 900px; }
+@media (max-width: 760px) { .hero-portals { grid-template-columns: 1fr; } }
+.stats3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 26px; }
+.stats3 .stat { padding: 22px; display: flex; flex-direction: column; gap: 4px; color: var(--tx); }
+.stats3 .stat b { font-size: 44px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.stats3 .stat span { font-size: 14px; color: var(--tx2); margin-top: 6px; }
+.stats3 .stat small { font-size: 12px; color: var(--tx3); margin-top: 8px; }
+@media (max-width: 760px) { .stats3 { grid-template-columns: 1fr; } }
