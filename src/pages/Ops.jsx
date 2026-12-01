@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Radar, ListChecks, Inbox, HeartPulse, SlidersHorizontal, History, ArrowRight, Check, X, Info, ShieldAlert, Undo2, Sparkles, ArrowUp, ArrowDown, Minus, CheckCircle2, Search, Lightbulb, AlertTriangle, Clock, Gauge, Bot, Users, Map as MapIcon, Smartphone, Wrench, BadgeCheck, Hourglass, Building2 } from 'lucide-react'
+import { Database, Radar, ListChecks, Inbox, HeartPulse, SlidersHorizontal, History, ArrowRight, Check, X, Info, ShieldAlert, Undo2, Sparkles, ArrowUp, ArrowDown, Minus, CheckCircle2, Search, Lightbulb, AlertTriangle, Clock, Gauge, Bot, Users, Map as MapIcon, Smartphone, Wrench, BadgeCheck, Hourglass, Building2 } from 'lucide-react'
 import Shell from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
 import { useStore, priorityOf, etaOf, isOpen, decideReview, decideProposal, setWeight, commitWeights, setRule, undo, FACTOR_LABEL, healthOf } from '../store.js'
@@ -7,6 +7,7 @@ import { CATEGORIES, DEPARTMENTS, DISTRICTS, DOMAINS, districtName } from '../da
 import { Priority, Status, Cat, Conf, WhyModal, AgentMark, FeedIcon, Num, HealthRing, healthColor, CatIcon, Photo } from '../components/ui.jsx'
 import { navigate, Link } from '../router.jsx'
 import { ago, time, dayTime } from '../format.js'
+import DataPage from './Data.jsx'
 import RequestDetail from './RequestDetail.jsx'
 import Health from './Health.jsx'
 
@@ -24,6 +25,7 @@ export function opsGroups(s) {
       { to: '/ops/health', label: 'City health', icon: HeartPulse },
     ] },
     { label: 'Oversight', items: [
+      { to: '/ops/data', label: 'Data sources', icon: Database },
       { to: '/ops/settings', label: 'Priority rules', icon: SlidersHorizontal },
       { to: '/ops/history', label: 'Activity log & undo', icon: History },
     ] },
@@ -38,6 +40,7 @@ export default function Ops({ sub, id }) {
   else if (sub === 'requests' && id) page = <RequestDetail id={id} role="ops" />
   else if (sub === 'requests') page = <Requests s={s} />
   else if (sub === 'health') page = <Health s={s} />
+  else if (sub === 'data') page = <DataPage s={s} />
   else if (sub === 'settings') page = <Settings s={s} />
   else if (sub === 'history') page = <HistoryPage s={s} />
   else page = <Overview s={s} />

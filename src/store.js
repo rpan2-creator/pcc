@@ -271,6 +271,16 @@ export function commitWeights(prevTop) {
 export function setRule(key, val) {
   update(s => { s.rules[key] = val })
 }
+// Data-quality rules for the intake agent. Every change is logged and can be undone.
+export const DATA_DEFAULTS = { trust: { app: 'act', phone: 'act', web: 'act', email: 'act', social: 'signal', legacy: 'check', mail: 'check', sensors: 'act' }, staleDays: 180, matchRadius: 60, redact: true }
+export function setDataRule(key, val, actor = 'Dana Reyes') {
+  update(s => {
+    const before = JSON.parse(JSON.stringify(s.rules.data || DATA_DEFAULTS))
+    s.rules.data = s.rules.data || JSON.parse(JSON.stringify(DATA_DEFAULTS))
+    if (key.startsWith('trust.')) s.rules.data.trust[key.slice(6)] = val; else s.rules.data[key] = val
+    log(s, { actor, kind: 'priority', text: `${actor} changed a data rule: ${key.replace('trust.', 'trust for ')} → ${val}`, why: 'Data-quality rules decide which sources the agent may act on alone.', tool: 'Data rules', before: { rulesData: before } })
+  })
+}
 
 export function overridePriority(id, level, actor) {
   update(s => {
@@ -599,6 +609,7 @@ export function undo(auditId, actor = 'Dana Reyes') {
   update(s => {
     const e = s.audit.find(a => a.id === auditId)
     if (!e || e.undone || !e.before) return
+    if (e.before.rulesData) { s.rules.data = e.before.rulesData; e.before = [] }
     e.before.forEach(b => { const i = s.requests.findIndex(q => q.id === b.id); if (i >= 0) s.requests[i] = b })
     ;(e.created || []).forEach(id => { s.requests = s.requests.filter(q => q.id !== id) })
     ;(e.createdReports || []).forEach(id => { s.reports = s.reports.filter(r => r.id !== id) })
