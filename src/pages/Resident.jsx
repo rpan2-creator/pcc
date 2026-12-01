@@ -304,6 +304,8 @@ function Thinking({ s, run }) {
 }
 
 function Issue({ s, id }) {
+  const [fx, setFx] = useState(false)
+  useEffect(() => { const f = () => { setFx(true); setTimeout(() => setFx(false), 1600) }; addEventListener('pcc-closed', f); return () => removeEventListener('pcc-closed', f) }, [])
   const q0 = s.requests.find(x => x.id === id)
   if (!q0) return <><AppHeader title="Issue" back="/resident" /><div className="empty">Not found</div></>
   const q = q0.status === 'merged' ? s.requests.find(x => x.id === q0.mergedInto) || q0 : q0
@@ -331,7 +333,7 @@ function Issue({ s, id }) {
             <b>The crew says this is fixed. Is it?</b>
             <p>{q.fixNote}</p>
             <div className="row" style={{ gap: 8, marginTop: 12 }}>
-              <button className="lbtn primary green" style={{ flex: 1 }} onClick={() => confirmFix(q.id, true)}><Check size={15} />It's fixed</button>
+              <button className="lbtn primary green" style={{ flex: 1 }} onClick={() => { confirmFix(q.id, true); window.dispatchEvent(new Event('pcc-closed')) }}><Check size={15} />It's fixed</button>
               <button className="lbtn" style={{ flex: 1 }} onClick={() => confirmFix(q.id, false)}><X size={15} />Still a problem</button>
             </div>
           </div>
@@ -359,6 +361,7 @@ function Issue({ s, id }) {
           <div className="tiny muted" style={{ fontWeight: 700, margin: '6px 4px 8px' }}>From the city</div>
           {msgs.map(m => <div key={m.id} className="bubble bot" style={{ marginBottom: 8 }}><div className="tiny muted row" style={{ marginBottom: 3, gap: 5 }}>{!m.from || m.from === 'PCC assistant' ? <><AgentMark size="sm" />PCC assistant (AI)</> : <><Building2 size={11} />{m.from}, City of Pittsburgh</>} · {day(m.at)}, {time(m.at)}</div>{m.text}</div>)}
         </>}
+        {fx && <div className="donefx" aria-live="polite"><span><Check size={34} strokeWidth={3} /></span><b>Thanks, Priya. It's closed.</b></div>}
         <div className="tiny muted" style={{ fontWeight: 700, margin: '14px 4px 8px' }}>Location</div>
         <div className="lcard" style={{ padding: 0, overflow: 'hidden' }}><MapView requests={[q]} selected={q.id} theme="light" height={160} compact legend={false} tags={false} interactive={false} now={s.now} initial="focus" home={HOME} /></div>
       </div>

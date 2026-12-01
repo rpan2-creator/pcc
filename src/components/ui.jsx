@@ -108,10 +108,11 @@ export function WhyModal({ q, p, onClose }) {
 
 export function Photo({ c, seed = 0, style, src, label }) {
   const [bad, setBad] = useState(false)
+  const [ld, setLd] = useState(false)
   const ph = src ? { src } : photoFor(c, seed)
   return (
-    <div className="photo" style={style}>
-      {ph && !bad ? <img src={ph.src} alt={label || `${CATEGORIES[c]?.label || 'Report'} photo`} loading="lazy" onError={() => setBad(true)} referrerPolicy="no-referrer" />
+    <div className={`photo ${ld || bad || !ph ? 'ld' : ''}`} style={style}>
+      {ph && !bad ? <img src={ph.src} alt={label || `${CATEGORIES[c]?.label || 'Report'} photo`} loading="lazy" onLoad={() => setLd(true)} onError={() => setBad(true)} referrerPolicy="no-referrer" />
         : <div className="photofallback" style={{ background: `radial-gradient(circle at 50% 40%, ${CATEGORIES[c]?.color}55, ${CATEGORIES[c]?.color}18)` }}><CatIcon c={c} size={42} /></div>}
       {label && <span className="photolabel">{label}</span>}
     </div>

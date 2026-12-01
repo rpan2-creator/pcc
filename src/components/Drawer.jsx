@@ -314,7 +314,7 @@ function PlanBody({ pr, s }) {
             <div key={d.street}><b>{d.name}</b><span className="tiny muted">{time(d.before)}</span><ArrowRight size={12} className="dim" /><span className="tiny" style={{ fontWeight: 700 }}>{time(d.after)}</span><em>+{d.delta.toFixed(1)} h</em></div>
           ))}
         </div>
-        <Link to="/ops/crews/snow" className="dw-full" onClick={closeDrawer}>See both plans on the map<ArrowRight size={13} /></Link>
+        <Link to="/ops/crews/snow" className="dw-full" onClick={closeDrawer}>See the plow map<ArrowRight size={13} /></Link>
         {pending && <div className="dw-go">
           <Act need="approve" className="btn" onClick={() => go(false)}>Keep current plan</Act>
           <Act need="approve" onClick={() => go(true)}><Check size={14} />Approve and text residents</Act>

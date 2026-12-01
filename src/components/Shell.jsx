@@ -491,6 +491,7 @@ export function Toasts() {
 // ---------------- guided demo ----------------
 export function Guided() {
   const g = useStore(s => s.guided)
+  const drawer = useSession(x => !!x.drawer)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState({})
   const st = g === null || g === undefined ? null : GUIDE[g]
@@ -510,7 +511,7 @@ export function Guided() {
   const W = { res: [Smartphone, 'Resident app'], staff: [Building2, 'Staff console'], crew: [HardHat, 'Crew app'], ai: [Sparkles, 'AI'] }[st.app]
   const WI = W[0]
   return (
-    <div className="guided" role="dialog" aria-label="Guided demo" key={g}>
+    <div className={`guided ${drawer ? 'beside' : ''}`} role="dialog" aria-label="Guided demo" key={g}>
       <span className="n">{g + 1}</span>
       <div>
         <span className={`gwho ${st.app}`}><WI size={11} />{W[1]} · {st.who}</span>
@@ -530,10 +531,10 @@ export function Guided() {
 
 // ---------------- the staff console frame ----------------
 export default function Shell({ children, loop = false }) {
-  const [open, setOpen] = useState(() => { try { const v = localStorage.getItem('pcc-ap'); return v ? v !== '0' : innerWidth >= 1560 } catch { return true } })
-  const set = v => { setOpen(v); try { localStorage.setItem('pcc-ap', v ? '1' : '0') } catch {} }
+  const [open, setOpen] = useState(() => { if (innerWidth <= 1280) return false; try { const v = localStorage.getItem('pcc-ap'); return v ? v !== '0' : innerWidth >= 1560 } catch { return true } })
+  const set = v => { setOpen(v); try { if (innerWidth > 1280) localStorage.setItem('pcc-ap', v ? '1' : '0') } catch {} }
   return (
-    <div className={`app staff ${open ? '' : 'agent-closed'}`}>
+    <div className={`app staff ${open ? '' : 'agent-closed'}`} onClick={e => { if (open && innerWidth <= 1280 && !e.target.closest('.agentpanel, .dw-scrim, .scrim, .modal')) set(false) }}>
       <TopBar role="staff" />
       {loop && <LoopBar app="staff" />}
       <SideNav />

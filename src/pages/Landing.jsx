@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { HardHat, Building2, Smartphone, ArrowRight, Play, Check, Camera, Sparkles, Layers, Route, Wrench, BellRing, Landmark, ShieldCheck, Undo2, Scale, HeartPulse, Users } from 'lucide-react'
-import { Logo, ThemeToggle } from '../components/Shell.jsx'
+import { Logo, ThemeToggle, PhoneQR } from '../components/Shell.jsx'
 import { useStore, healthOf, reset, setGuided } from '../store.js'
 import { CATEGORIES, DOMAINS } from '../data/city.js'
 import { VORTEX } from '../data/photos.js'
@@ -106,9 +106,17 @@ export default function Landing() {
           <h1 style={{ marginTop: 22 }}>Every city problem.<br /><span className="glow">One coordinator.</span></h1>
           <p>An AI coordinator between residents, city staff and field crews.</p>
           <div className="hero-portals">
-            <Link to="/ops" className="hp spot"><span className="pi"><Building2 size={22} /></span><span><b>City staff console</b><small>Operations, departments, council</small></span><ArrowRight className="go" size={18} /></Link>
-            <Link to="/resident" className="hp res spot"><span className="pi"><Smartphone size={22} /></span><span><b>Resident app</b><small>Report, vote, track a fix</small></span><ArrowRight className="go" size={18} /></Link>
-            <Link to="/crew" className="hp crew spot"><span className="pi"><HardHat size={22} /></span><span><b>Crew app</b><small>Route, fix, close with a photo</small></span><ArrowRight className="go" size={18} /></Link>
+            {[
+              ['/ops', 'staff', Building2, 'Staff console', 'One inbox for every city employee', 'Open the console', '/shots/staff.jpg'],
+              ['/resident', 'res', Smartphone, 'Resident app', 'Report it, then watch it get fixed', 'Open the app', '/shots/resident.webp'],
+              ['/crew', 'crew', HardHat, 'Crew app', 'Today\'s route, fixed with a photo', 'Open the app', '/shots/crew.webp'],
+            ].map(([to, k, I, t, line, cta, img]) => (
+              <Link key={to} to={to} className={`hpc ${k} spot`}>
+                <span className={`hpc-img ${k === 'staff' ? 'wide' : 'tall'}`}><img src={img} alt="" loading="lazy" /></span>
+                <span className="hpc-t"><span className="pi"><I size={18} /></span><span><b>{t}</b><small>{line}</small></span></span>
+                <span className="btn sm hpc-go">{cta}<ArrowRight size={13} /></span>
+              </Link>
+            ))}
           </div>
           <div className="row" style={{ gap: 8, marginTop: 18, justifyContent: 'center' }}>
             <button className="btn ghost" style={{ color: 'var(--tx2)' }} onClick={demo}><Play size={14} />Play the guided demo</button>
@@ -124,6 +132,7 @@ export default function Landing() {
           <Link to="/resident" className="sc-phone left"><img src="/shots/resident.webp" alt="Resident app home with nearby problems" /></Link>
           <Link to="/crew" className="sc-phone right"><img src="/shots/crew.webp" alt="Crew app with today's jobs" /></Link>
         </div>
+        <div className="lqr"><PhoneQR path="/resident" label="Resident app on your phone" /><PhoneQR path="/crew" label="Crew app on your phone" /></div>
         <div className="who3 slim">
           {[
             [Smartphone, 'Residents', 'Report, vote, confirm', '/resident'],
