@@ -18,6 +18,8 @@ function load() {
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...state, running: null, toasts: [], tasks: [] })) } catch {} }
 
 export function getState() { return state }
+// Another tab (say the crew app beside the resident app) changed the data: pick it up live.
+if (typeof window !== 'undefined') addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { const s = JSON.parse(e.newValue); if (s.version === 9) { state = { ...s, running: state.running, toasts: state.toasts, tasks: state.tasks }; emit() } } catch {} })
 function emit() { subs.forEach(f => f()) }
 export function useStore(sel = s => s) {
   return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f) }, () => sel(state))
@@ -983,7 +985,7 @@ export function runCommand(k, actor) {
       const qs = s.requests.filter(q => q.category === 'pothole' && ['new', 'accepted', 'scheduled'].includes(q.status) && !q.flags.includes('blocked') && priorityOf(q, s).level === 'low' && !STORY.has(q.id))
       const before = snap(s, qs.map(q => q.id)), when = nextMonday(s.now)
       let n = 0
-      qs.forEach(q => { q.scheduledFor = when; if (q.status !== 'scheduled') q.status = q.status; tl(q, s.now, `Moved to next week by the AI (asked by ${actor})`); n += notifyResidents(s, q, `Update on ${q.id}: this pothole is low risk, so the repair moved to ${new Date(when).toLocaleDateString('en-US', { weekday: 'long' })} to make room for urgent ones.`) + q.reports.length - 1 })
+      qs.forEach(q => { q.scheduledFor = when; if (q.status !== 'scheduled') q.status = q.status; tl(q, s.now, `Moved to next week by the AI (asked by ${actor})`); n += notifyResidents(s, q, `Update on ${q.id}: this pothole is low risk, so the repair moved to ${new Date(when).toLocaleDateString('en-US', { weekday: 'long' })} to make room for urgent ones.`); n += q.reports.length })
       const e = log(s, { kind: 'commit', text: `Moved ${qs.length} low-priority potholes to next week and told ${n} residents`, why: `${tag}. None is near a school, hospital or bus stop.`, before, asked: actor })
       out = { text: `Moved ${qs.length} potholes, told ${n} residents.`, auditId: e.id }
     } else if (k === 'accept') {
