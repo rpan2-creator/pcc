@@ -22,7 +22,7 @@ export function Avatar({ role, size = 30 }) {
 // The AI's mark: a small orb of light in the three app colours, always slowly turning;
 // faster while it works. One shape everywhere.
 export function AgentMark({ size = 'md', busy }) {
-  return <span className={`agentmark orb ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true" />
+  return <span className={`agentmark orb ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true"><i /><i /><i /><b /></span>
 }
 // "Done by the AI" label: the same mark plus where it came from (4.4)
 export function AITag({ children = 'AI', busy }) { return <span className="aitag"><AgentMark size="sm" busy={busy} />{children}</span> }
