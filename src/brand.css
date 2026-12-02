@@ -1178,3 +1178,103 @@ html.zoom .phone-fit { --s: .74 !important; }
 /* small orbs kept colour: soft edges come from the gradients, not blur */
 .agentmark.orb i { --ob: .5px; width: 70%; height: 70%; left: 15%; top: 15%; opacity: .95; filter: blur(var(--ob)) saturate(1.35) !important; }
 .agentmark.orb { background: radial-gradient(circle at 50% 60%, rgba(40,30,30,.25), rgba(255,255,255,.08) 68%, rgba(255,255,255,.3) 100%) !important; }
+
+/* =====================================================================
+   Final pass 2: one flowing rim colour (civic red, translucent),
+   lighter colour everywhere, and a softer, dreamier AI orb.
+   ===================================================================== */
+:root, [data-theme="dark"] {
+  --rimc: 240,122,98;
+  --glow-arc: conic-gradient(from var(--ga), transparent 0 50%, rgba(var(--rimc), .0) 54%, rgba(var(--rimc), .55) 68%, rgba(255,214,204,.75) 74%, rgba(var(--rimc), .55) 80%, transparent 94%);
+  --rim-flow: conic-gradient(from var(--ga), rgba(var(--rimc), .10), rgba(var(--rimc), .10) 40%, rgba(var(--rimc), .50) 62%, rgba(255,214,204,.62) 70%, rgba(var(--rimc), .50) 78%, rgba(var(--rimc), .10) 96%);
+  --redsoft: rgba(240,122,98,.32);
+  --blob-o: .07;
+}
+[data-theme="light"] { --rimc: 219,104,81; --blob-o: .12; --redsoft: rgba(219,104,81,.26); }
+
+/* flowing rims: red only, see-through, always moving */
+.card.hl, .brief3.card.hl { background: var(--noise) padding-box, linear-gradient(180deg, var(--l2a), var(--l2b)) padding-box, linear-gradient(rgba(var(--bg-rgb), .5), rgba(var(--bg-rgb), .5)) padding-box, var(--rim-flow) border-box !important; animation: glowrun 6s linear infinite; }
+[data-theme="light"] .card.hl, [data-theme="light"] .brief3.card.hl { background: var(--noise) padding-box, linear-gradient(180deg, var(--l2a), var(--l2b)) padding-box, linear-gradient(rgba(255,252,247,.5), rgba(255,252,247,.5)) padding-box, var(--rim-flow) border-box !important; }
+.card.hl::after { opacity: .6 !important; animation: glowrun 6s linear infinite !important; box-shadow: none !important; }
+.btn.ai, .lbtn.ai { --gl: var(--rimc); }
+.btn.ai::after, .lbtn.ai::after { background: var(--glow-arc) !important; }
+.btn.ai { background: linear-gradient(0deg, rgba(var(--rimc), .14), rgba(var(--rimc), 0) 75%) padding-box, linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.04)) padding-box, rgba(var(--bg-rgb), .5) padding-box !important; }
+.feat3 span::after, .flowrim::after { background: var(--glow-arc) !important; }
+.task.run { background: linear-gradient(rgba(var(--bg-rgb), .6), rgba(var(--bg-rgb), .6)) padding-box, var(--rim-flow) border-box !important; }
+[data-theme="light"] .task.run { background: linear-gradient(rgba(255,255,255,.82), rgba(255,255,255,.82)) padding-box, var(--rim-flow) border-box !important; }
+.cam-box::before { background: conic-gradient(from var(--ga), rgba(var(--rimc), .15), rgba(var(--rimc), .7), #fff, rgba(var(--rimc), .7), rgba(var(--rimc), .15)) !important; filter: drop-shadow(0 0 6px rgba(var(--rimc), .45)) !important; }
+.newjob { background: linear-gradient(rgba(255,251,244,.92), rgba(255,251,244,.92)) padding-box, conic-gradient(from var(--ga), rgba(var(--rimc), .12), rgba(var(--rimc), .55), #fff, rgba(var(--rimc), .55), rgba(var(--rimc), .12)) border-box !important; box-shadow: 0 12px 26px -14px rgba(var(--rimc), .45) !important; }
+.agentmark.busy::after { display: none !important; }
+
+/* small AI fills: translucent red glass instead of the three-colour wheel */
+.task.done .tk-ic, .pv-steps li.done > span, .aisteps li .n, .aisteps .as-dots i, .dw-tl.ai i, .sc-checks span.on i, .ad-st.on .ad-i, .guided.g-ai .n, .pv-steps li.cur > span {
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), transparent 60%), var(--redsoft) !important; color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(var(--rimc), .45), 0 0 10px -3px rgba(var(--rimc), .5) !important; }
+[data-theme="light"] .task.done .tk-ic, [data-theme="light"] .aisteps li .n, [data-theme="light"] .pv-steps li.done > span, [data-theme="light"] .pv-steps li.cur > span, [data-theme="light"] .ad-st.on .ad-i, [data-theme="light"] .guided.g-ai .n { color: #A6402C; }
+.task.done .tk-ic::after { border: 1.5px solid rgba(var(--rimc), .45) !important; }
+.guided.g-ai { --acc-rgb: var(--rimc); }
+
+/* lighter colour: badges, kind bars, buttons, glows */
+.ic-num { background: rgba(var(--rimc), .42) !important; color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), 0 0 0 2px rgba(var(--bg-rgb), .6) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+[data-theme="light"] .ic-num { background: rgba(var(--rimc), .26) !important; color: #8E3524; }
+.icard::before { opacity: .45 !important; }
+.btn.primary, .lbtn.primary { border-color: rgba(var(--gl), .22) !important; }
+.btn.primary { background: linear-gradient(0deg, rgba(var(--gl), .09), rgba(var(--gl), 0) 75%) padding-box, linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)) padding-box !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 8px 20px -16px rgba(var(--gl), .5) !important; }
+[data-theme="light"] .btn.primary { background: linear-gradient(0deg, rgba(var(--gl), .09), rgba(var(--gl), 0) 75%) padding-box, linear-gradient(180deg, rgba(255,255,255,.8), rgba(255,255,255,.5)) padding-box !important; }
+.btn.primary::after, .lbtn.primary::after { opacity: .7; }
+.icard.hov { box-shadow: inset 0 1px 0 var(--edge-top), 0 0 0 1px rgba(var(--rimc), .2), 0 16px 34px -22px rgba(var(--rimc), .35) !important; }
+
+/* phones: paler washes, glassier accents */
+.phone .screen { background: radial-gradient(70% 38% at 12% 0%, rgba(157,185,195,.34), transparent 72%), radial-gradient(55% 30% at 100% 26%, rgba(219,104,81,.07), transparent 70%), radial-gradient(80% 40% at 50% 104%, rgba(157,185,195,.22), transparent 70%), linear-gradient(180deg, #F8F4EE, #F4EEE6) !important; }
+.phone .screen.crew { background: radial-gradient(70% 38% at 12% 0%, rgba(234,172,101,.32), transparent 72%), radial-gradient(55% 30% at 100% 26%, rgba(219,104,81,.07), transparent 70%), radial-gradient(80% 40% at 50% 104%, rgba(234,172,101,.2), transparent 70%), linear-gradient(180deg, #F8F4EE, #F4EEE6) !important; }
+.phone .lbtn.primary { border-color: rgba(var(--acc-rgb), .2) !important; }
+
+/* ---------- AI orb v3: a misty soap-film bubble. Lights drift and breathe, they do not spin. ---------- */
+.agentmark.orb { container-type: size; overflow: hidden; isolation: isolate;
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.02) 40%, rgba(255,255,255,.10) 72%, rgba(255,255,255,.22) 100%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35), inset 0 0 8px rgba(255,255,255,.12), 0 0 14px -4px rgba(240,150,120,.35), 0 0 22px -8px rgba(169,203,216,.4) !important; }
+[data-theme="light"] .agentmark.orb, .phone .agentmark.orb { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.18) 40%, rgba(255,255,255,.4) 75%, rgba(255,255,255,.7) 100%) !important;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.95), inset 0 0 8px rgba(255,255,255,.5), 0 2px 12px -4px rgba(220,140,110,.35), 0 0 16px -6px rgba(120,170,190,.4) !important; }
+.agentmark.orb i { width: 80% !important; height: 80% !important; left: 10% !important; top: 10% !important; border-radius: 50% !important;
+  filter: blur(9cqw) !important; opacity: .6 !important; mix-blend-mode: normal !important;
+  animation: orbDrift1 9s ease-in-out infinite alternate !important; }
+.agentmark.orb i:nth-child(1) { background: radial-gradient(circle, rgba(240,122,98,.9), rgba(240,122,98,0) 70%) !important; }
+.agentmark.orb i:nth-child(2) { background: radial-gradient(circle, rgba(245,184,113,.85), rgba(245,184,113,0) 70%) !important; animation-name: orbDrift2 !important; animation-duration: 11s !important; }
+.agentmark.orb i:nth-child(3) { background: radial-gradient(circle, rgba(169,203,216,.95), rgba(169,203,216,0) 70%) !important; animation-name: orbDrift3 !important; animation-duration: 13s !important; }
+[data-theme="light"] .agentmark.orb i, .phone .agentmark.orb i { opacity: .55 !important; }
+/* membrane: a faint thin-film sheen, a soft specular, fine grain */
+.agentmark.orb b { animation: none !important; filter: blur(1.5cqw);
+  background:
+    radial-gradient(ellipse 36% 24% at 34% 24%, rgba(255,255,255,.7), rgba(255,255,255,0) 75%),
+    radial-gradient(circle at 50% 50%, transparent 60%, rgba(255,230,220,.14) 76%, rgba(210,235,245,.22) 90%, rgba(255,255,255,.35) 100%),
+    radial-gradient(ellipse 70% 30% at 50% 102%, rgba(255,255,255,.18), transparent 70%) !important; }
+.agentmark.orb b::after { opacity: .14 !important; }
+.agentmark.orb.busy i { animation-duration: 3.2s !important; } .agentmark.orb.busy i:nth-child(2) { animation-duration: 3.8s !important; } .agentmark.orb.busy i:nth-child(3) { animation-duration: 4.4s !important; }
+.agentmark.orb.busy { animation: orbBreath 2.4s ease-in-out infinite; }
+@keyframes orbDrift1 { 0% { transform: translate(-22%, -14%) scale(.85); } 50% { transform: translate(-6%, 10%) scale(1.05); } 100% { transform: translate(-18%, 18%) scale(.9); } }
+@keyframes orbDrift2 { 0% { transform: translate(20%, -18%) scale(.9); } 50% { transform: translate(6%, 4%) scale(1.1); } 100% { transform: translate(18%, 12%) scale(.85); } }
+@keyframes orbDrift3 { 0% { transform: translate(4%, 24%) scale(1); } 50% { transform: translate(14%, -4%) scale(.85); } 100% { transform: translate(-10%, 8%) scale(1.08); } }
+@keyframes orbBreath { 50% { box-shadow: inset 0 0 0 .5px rgba(255,255,255,.4), inset 0 0 8px rgba(255,255,255,.16), 0 0 18px -2px rgba(240,150,120,.5), 0 0 26px -6px rgba(169,203,216,.5); } }
+@media (prefers-reduced-motion: reduce) { .agentmark.orb i, .agentmark.orb.busy { animation: none !important; } }
+:root .agentmark.orb i, [data-theme="dark"] .agentmark.orb i { opacity: .8 !important; mix-blend-mode: screen !important; }
+[data-theme="light"] .agentmark.orb i, .phone .agentmark.orb i { opacity: .6 !important; mix-blend-mode: normal !important; }
+[data-theme="light"] .agentmark.orb i, .phone .agentmark.orb i { opacity: .85 !important; filter: blur(8cqw) saturate(1.4) !important; }
+[data-theme="light"] .agentmark.orb, .phone .agentmark.orb { background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.05) 40%, rgba(255,255,255,.3) 78%, rgba(255,255,255,.65) 100%) !important; }
+/* every former three-colour accent becomes translucent civic red */
+:root, [data-theme="dark"], [data-theme="light"], .phone .screen {
+  --iri-lin: linear-gradient(100deg, rgba(var(--rimc), .55), rgba(var(--rimc), .28) 50%, rgba(var(--rimc), .5));
+  --iri: conic-gradient(from 210deg, rgba(var(--rimc), .55), rgba(var(--rimc), .25) 50%, rgba(var(--rimc), .55));
+  --iri-soft: var(--iri); --ai: var(--iri-lin); }
+.phone .screen { --rimc: 219,104,81; }
+.saved .sv-h { background: none !important; -webkit-background-clip: border-box; background-clip: border-box; color: rgba(var(--rimc), .9) !important; }
+.task .tk-bar { background: linear-gradient(90deg, rgba(var(--rimc), .2), rgba(var(--rimc), .7)) !important; }
+.ap-ask { box-shadow: 0 10px 26px -18px rgba(var(--rimc), .45) !important; }
+/* phones: accents become see-through glass tinted with the app colour */
+.phone .reportcta { background: linear-gradient(120deg, rgba(255,255,255,.55), rgba(255,255,255,.32)) padding-box, linear-gradient(120deg, rgba(157,185,195,.55), rgba(255,255,255,.7), rgba(77,132,151,.3)) border-box !important; box-shadow: 0 14px 28px -20px rgba(77,132,151,.5) !important; }
+.phone .reportcta .ic, .sh-truck, .phone .tabbar .fab span, .phone .screen.crew .tabbar .fab span {
+  color: rgb(var(--acc-rgb)) !important; background: radial-gradient(120% 120% at 30% 20%, rgba(255,255,255,.85), rgba(var(--acc-rgb), .22) 75%) !important;
+  border: 1px solid rgba(255,255,255,.85) !important; box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), .18), 0 8px 18px -10px rgba(var(--acc-rgb), .55) !important;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.phone .tabbar .fab span { box-shadow: inset 0 0 0 1px rgba(var(--acc-rgb), .25), 0 12px 24px -10px rgba(var(--acc-rgb), .6) !important; }
+.sh-day > div { background: rgba(255,255,255,.45) !important; }
