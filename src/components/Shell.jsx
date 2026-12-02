@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HardHat, Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, RotateCcw, PlayCircle, Truck, X, ArrowRight, Sparkles, Check, ChevronLeft, Search, Bell, Inbox, List, HeartPulse, Maximize2, Settings as SettingsIcon, FlaskConical, LogOut, CircleHelp, Undo2, ShieldAlert, Clock3, CornerDownLeft, Map as MapIcon, Database, History, SlidersHorizontal, Users, Snowflake, Plug, Info, Lock } from 'lucide-react'
-import { useStore, dismissToast, undo, undoImpact, reset, triggerStorm, breakPlows, setGuided, isOpen, simulateBlocked, simulateDeadline, simulateUnsure, getState, COMMANDS, matchCommand, planCommand, runCommand, requestChange } from '../store.js'
+import { HardHat, Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, RotateCcw, PlayCircle, Pause, Truck, X, ArrowRight, Sparkles, Check, ChevronLeft, Search, Bell, Inbox, List, HeartPulse, Maximize2, Settings as SettingsIcon, FlaskConical, LogOut, CircleHelp, Undo2, ShieldAlert, Clock3, CornerDownLeft, Map as MapIcon, Database, History, SlidersHorizontal, Users, Snowflake, Plug, Info, Lock } from 'lucide-react'
+import { useStore, dismissToast, undo, undoImpact, reset, triggerStorm, breakPlows, setGuided, isOpen, simulateBlocked, simulateDeadline, simulateUnsure, getState, COMMANDS, matchCommand, planCommand, runCommand, requestChange, pauseAI, correctAI, CORRECTIONS } from '../store.js'
 import { TaskStream, useAgentTicker } from './AgentWork.jsx'
 import { navigate, Link, usePath } from '../router.jsx'
 import { AgentMark, FeedIcon, CatIcon, Modal, ModalHead } from './ui.jsx'
@@ -448,6 +448,7 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
   const [whyId, setWhy] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [ask, setAsk] = useState('')
+  const [fix, setFix] = useState(null)
   const seen = useRef(new Set(feed.map(f => f.id)))
   useEffect(() => { const t = setTimeout(() => feed.forEach(f => seen.current.add(f.id)), 2300); return () => clearTimeout(t) }, [feed])
   const busy = !!running || (s.tasks || []).some(t => !t.done)
@@ -464,7 +465,8 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
       <div className="ap-head">
         <div className="row" style={{ gap: 10 }}>
           <AgentMark busy={busy} />
-          <div style={{ flex: 1 }}><b style={{ fontSize: 14 }}>AI assistant</b><div className="live"><i />{busy ? 'Working' : 'Watching'} · {openN} open requests</div></div>
+          <div style={{ flex: 1 }}><b style={{ fontSize: 14 }}>AI assistant</b><div className={`live ${s.aiPaused ? 'off' : ''}`}><i />{s.aiPaused ? `Paused by ${s.aiPaused.by}` : `${busy ? 'Working' : 'Watching'} · ${openN} open requests`}</div></div>
+          {can('undo', m) && <button className={`pausebtn ${s.aiPaused ? 'on' : ''}`} onClick={() => pauseAI(!s.aiPaused, m.name)} title={s.aiPaused ? 'Let the AI work again' : 'Stop the AI from doing anything on its own'}>{s.aiPaused ? <><PlayCircle size={14} />Resume</> : <><Pause size={13} />Pause AI</>}</button>}
           <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Collapse"><PanelRightClose size={17} /></button>
         </div>
       </div>
@@ -507,8 +509,10 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
                   <button onClick={() => setWhy(whyId === f.id ? null : f.id)}>{whyId === f.id ? 'Hide' : 'Why'}</button>
                   {f.reqId && <button onClick={() => openDrawer(f.reqId)}>Open</button>}
                   {undoable && (can('undo', m) ? <button onClick={() => setConfirm(a)}>Undo</button> : <button disabled title={why('undo', m)} style={{ opacity: .45 }}>Undo</button>)}
+                  {a && !f.undone && can('undo', m) && <button className="fix" onClick={() => setFix(fix === f.id ? null : f.id)}>Correct</button>}
                   {f.undone && <span className="pill" style={{ height: 18 }}>Undone</span>}
                 </div>
+                {fix === f.id && a && <CorrectForm entry={a} onDone={() => setFix(null)} />}
               </div>
             </div>
           )
@@ -521,6 +525,22 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
       </form>
       {confirm && <UndoConfirm entry={confirm} onClose={() => setConfirm(null)} />}
     </aside>
+  )
+}
+
+// Tell the AI it got something wrong; it undoes what it can and learns from the note.
+export function CorrectForm({ entry, onDone }) {
+  const m = useMe()
+  const [r, setR] = useState(CORRECTIONS[0])
+  const [t, setT] = useState('')
+  const canUndo = !entry.undone && (entry.before || entry.split || entry.unroute)
+  return (
+    <div className="corr" onClick={e => e.stopPropagation()}>
+      <b>What did the AI get wrong?</b>
+      <div className="chips">{CORRECTIONS.map(x => <button key={x} className={`chip ${r === x ? 'on' : ''}`} onClick={() => setR(x)}>{x}</button>)}</div>
+      <input className="input" value={t} onChange={e => setT(e.target.value)} placeholder="Tell it what is right (optional)" />
+      <div className="row" style={{ gap: 8 }}><span className="tiny muted" style={{ flex: 1 }}>{canUndo ? 'This also undoes the action.' : 'Saved as a lesson for next time.'}</span><button className="btn sm ghost" onClick={onDone}>Cancel</button><button className="btn sm primary ai" onClick={() => { correctAI(entry.id, r, t.trim(), m.name); onDone() }}>Send correction</button></div>
+    </div>
   )
 }
 

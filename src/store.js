@@ -841,6 +841,7 @@ const QUIET = ['graffiti', 'trash', 'streetlight', 'sidewalk', 'dumping', 'park'
 export function agentTick() {
   const s = state
   if (s.guided !== null && s.guided !== undefined) return
+  if (s.aiPaused) return
   const auto = s.rules.auto || {}
   const kinds = ['merge', 'notify', 'route', 'nudge', 'merge', 'notify', ...(auto.dispatch ? ['dispatch'] : [])]
   const kind = kinds[(s.tickN || 0) % kinds.length]
@@ -872,7 +873,7 @@ export function agentTick() {
 function finishTask(id, task) {
   update(s => {
     const auto = s.rules.auto || {}
-    const t = (s.tasks || []).find(x => x.id === id); if (!t) return
+    const t = (s.tasks || []).find(x => x.id === id); if (!t || t.stopped || s.aiPaused) return
     const q = task.reqId && req(s, task.reqId)
     const R = s.residents[RAND(30)]
     if (task.kind === 'merge' && q && isOpen(q)) {
@@ -1146,5 +1147,32 @@ export function endShift(crewId, summary, actor) {
   update(s => {
     log(s, { actor, kind: 'resolve', text: `${actor} ended the shift and sent the day report`, why: summary, crew: crewId, tool: 'Crew app' })
     toast(s, 'Shift report sent to Public Works. Good work today.', 'ok')
+  })
+}
+
+// People stay in charge of the AI: pause it, stop a task mid-way, or correct a decision.
+export function pauseAI(on, actor) {
+  update(s => {
+    s.aiPaused = on ? { by: actor, at: s.now } : null
+    if (on) s.tasks = []
+    log(s, { actor, kind: 'rules', text: on ? `${actor} paused the AI` : `${actor} resumed the AI`, why: on ? 'Nothing runs on its own while paused. New reports wait in the inbox for a person.' : 'The AI picks up where it left off.', tool: 'Rules' })
+  })
+}
+export function stopTask(id, actor) {
+  update(s => {
+    const t = (s.tasks || []).find(x => x.id === id); if (!t) return
+    t.stopped = true
+    log(s, { actor, kind: 'undo', text: `${actor} stopped the AI: “${t.verb} ${t.obj}”`, why: 'Stopped before it finished. Nothing was changed.', reqId: t.reqId })
+  }, { persist: true })
+  setTimeout(() => update(s => { s.tasks = (s.tasks || []).filter(x => x.id !== id) }, { persist: false }), 900)
+}
+export const CORRECTIONS = ['Wrong department', 'Not the same problem', 'Wrong priority', 'Should not have messaged residents yet', 'Something else']
+export function correctAI(auditId, reason, note, actor) {
+  const e = state.audit.find(a => a.id === auditId)
+  const canUndo = e && !e.undone && (e.before || e.split || e.unroute)
+  if (canUndo) undo(auditId, actor)
+  update(s => {
+    log(s, { actor, kind: 'learn', text: `${actor} corrected the AI: ${reason.toLowerCase()}${e ? ` (on “${e.text}”)` : ''}`, why: `${note ? `“${note}” ` : ''}${canUndo ? 'The action was undone. ' : ''}The AI uses corrections like this for similar reports from now on.`, reqId: e?.reqId })
+    s.toasts.push({ id: nextId(s, 'T'), text: canUndo ? 'Corrected and undone. The AI will learn from this.' : 'Correction saved. The AI will learn from this.', kind: 'ok' })
   })
 }

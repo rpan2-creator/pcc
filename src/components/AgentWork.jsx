@@ -1,8 +1,9 @@
 // The AI at work, made visible (A1–A3): a live strip of the small tasks it is doing right now,
 // and what that added up to today.
 import { useEffect } from 'react'
-import { Check, Layers, Route, BellRing, Hourglass, Truck } from 'lucide-react'
-import { useStore, agentTick, savedHours } from '../store.js'
+import { Check, Layers, Route, BellRing, Hourglass, Truck, Square, Pause, Play } from 'lucide-react'
+import { useStore, agentTick, savedHours, stopTask, pauseAI } from '../store.js'
+import { useMe, can } from '../session.js'
 import { openDrawer } from '../session.js'
 import { AgentMark, Num } from './ui.jsx'
 import { Link } from '../router.jsx'
@@ -22,7 +23,10 @@ const KIND_ICON = { merge: Layers, route: Route, notify: BellRing, nudge: Hourgl
 export function TaskStream({ max = 3, empty = true }) {
   const tasks = useStore(s => s.tasks || [])
   const running = useStore(s => s.running)
+  const paused = useStore(s => s.aiPaused)
+  const m = useMe()
   const list = tasks.slice(-max)
+  if (paused) return <div className="tasks"><div className="task paused"><Pause size={14} /><div className="tk-t"><span>The AI is paused</span><small>by {paused.by} · new work waits for a person</small></div>{can('rules', m) || can('undo', m) ? <button className="tk-stop on" onClick={() => pauseAI(false, m.name)}><Play size={12} />Resume</button> : null}</div></div>
   return (
     <div className="tasks">
       {running && !running.finished && (
@@ -35,10 +39,12 @@ export function TaskStream({ max = 3, empty = true }) {
       {list.map(t => {
         const I = KIND_ICON[t.kind] || Layers
         return (
-          <button key={t.id} className={`task ${t.done ? 'done' : 'run'}`} onClick={() => t.reqId && openDrawer(t.reqId)} title={t.steps[Math.min(t.p, t.steps.length - 1)]}>
+          <button key={t.id} className={`task ${t.stopped ? 'stopped' : t.done ? 'done' : 'run'}`} onClick={() => t.reqId && openDrawer(t.reqId)} title={t.steps[Math.min(t.p, t.steps.length - 1)]}>
             <span className="tk-ic">{t.done ? <Check size={12} strokeWidth={3} /> : <I size={13} />}</span>
             <div className="tk-t"><span>{t.verb} <b>{t.obj}</b></span><small>{t.done ? 'Done · in the log with the reason' : t.steps[Math.min(t.p, t.steps.length - 1)] + '…'}</small></div>
             <i className="tk-bar" style={{ '--p': (t.p + (t.done ? 0 : 0.5)) / 3 }} />
+            {!t.done && !t.stopped && can('undo', m) && <span className="tk-stop" role="button" tabIndex={0} title="Stop this task" onClick={e => { e.stopPropagation(); stopTask(t.id, m.name) }}><Square size={10} fill="currentColor" />Stop</span>}
+            {t.stopped && <span className="tk-stop off">Stopped</span>}
           </button>
         )
       })}

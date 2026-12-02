@@ -19,9 +19,10 @@ export function Avatar({ role, size = 30 }) {
   const I = r.icon
   return <span className="avatar" style={{ width: size, height: size }}><I size={Math.round(size * 0.5)} strokeWidth={2} /></span>
 }
-// The AI's mark: one dot per app (red, amber, blue). The dots hop in turn while it works.
+// The AI's mark: a small orb of light in the three app colours, always slowly turning;
+// faster while it works. One shape everywhere.
 export function AgentMark({ size = 'md', busy }) {
-  return <span className={`agentmark ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true"><i /><i /><i /></span>
+  return <span className={`agentmark orb ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true" />
 }
 // "Done by the AI" label: the same mark plus where it came from (4.4)
 export function AITag({ children = 'AI', busy }) { return <span className="aitag"><AgentMark size="sm" busy={busy} />{children}</span> }

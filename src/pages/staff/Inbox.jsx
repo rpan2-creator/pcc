@@ -8,7 +8,7 @@ import { crewPos } from '../../crews.js'
 import { useMe, useScope, useInbox, openDrawer, INBOX_KINDS, DEPT_NAME, can, why } from '../../session.js'
 import { Photo, Priority, AgentMark, FeedIcon } from '../../components/ui.jsx'
 import { itemText } from '../../components/Drawer.jsx'
-import { UndoConfirm } from '../../components/Shell.jsx'
+import { UndoConfirm, CorrectForm } from '../../components/Shell.jsx'
 import { Link, useSearch } from '../../router.jsx'
 import { ago, time, day } from '../../format.js'
 import Head from './Head.jsx'
@@ -132,6 +132,7 @@ function AutoHandled({ s, entries }) {
   const m = useMe()
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const [fix, setFix] = useState(null)
   const list = entries.filter(a => ['merge', 'route', 'priority', 'notify', 'nudge'].includes(a.kind))
   return (
     <div className={`card autoh ${open ? 'open' : ''}`}>
@@ -143,16 +144,18 @@ function AutoHandled({ s, entries }) {
         <div className="ah-list">
           {list.map(a => {
             const undoable = !a.undone && (a.before || a.split || a.unroute)
-            return (
-              <div key={a.id} className={`ah-it ${a.undone ? 'undone' : ''}`}>
+            return (<div key={a.id}>
+              <div className={`ah-it ${a.undone ? 'undone' : ''}`}>
                 <span className="ic"><FeedIcon kind={a.kind} /></span>
                 <div style={{ flex: 1, minWidth: 0 }}><b>{a.text}</b><span>{a.why}</span></div>
                 <time>{time(a.at)}</time>
                 {a.reqId && <button className="btn sm ghost" onClick={() => openDrawer(a.reqId)}>Open</button>}
                 {undoable && <span className={`act ${can('undo', m) ? '' : 'locked'}`} data-tip={why('undo', m) || undefined}><button className="btn sm" disabled={!can('undo', m)} onClick={() => setConfirm(a)}><Undo2 size={13} />Undo</button></span>}
+                {!a.undone && can('undo', m) && <button className="btn sm ghost" onClick={() => setFix(fix === a.id ? null : a.id)}>Correct</button>}
                 {a.undone && <span className="pill">Undone</span>}
               </div>
-            )
+              {fix === a.id && <div style={{ padding: '0 18px 10px 54px' }}><CorrectForm entry={a} onDone={() => setFix(null)} /></div>}
+            </div>)
           })}
           <Link to="/ops/agent" className="dw-full" style={{ padding: '12px 18px' }}>Full activity log<ArrowRight size={13} /></Link>
         </div>

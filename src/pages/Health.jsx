@@ -42,31 +42,24 @@ export default function Health({ s, head, part = 'overview' }) {
       <div className="demo-mark">Demo data · simulated city · updated {day(s.now)} {time(s.now)}</div>
       {info && <KpiInfo k={info} onClose={() => setInfo(null)} now={s.now} />}
 
-      <div className="grid" style={{ gridTemplateColumns: '340px minmax(0, 1fr)', alignItems: 'stretch', marginBottom: 14 }}>
-        <div className="card spot" style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+      <div className="card hl-top">
+        <div className="ht-ring">
           <button className="kpi-i" onClick={() => setInfo('index')} aria-label="How the city health index is calculated"><Info size={14} /></button>
-          <HealthRing value={h.index} size={210} stroke={14} label="City health index" sub="out of 100" brand />
-          <div className="row small" style={{ gap: 6, color: h.index >= TREND[TREND.length - 1] ? 'var(--green)' : 'var(--red)', fontWeight: 650 }}>{h.index >= TREND[TREND.length - 1] ? <TrendingUp size={15} /> : <TrendingDown size={15} />}{h.index >= TREND[TREND.length - 1] ? '+' : ''}{h.index - TREND[TREND.length - 1]} since last week</div>
-          <p className="tiny muted" style={{ textAlign: 'center', lineHeight: 1.5 }}>80+ healthy · 65–79 fair · 50–64 strained · below 50 failing</p>
+          <HealthRing value={h.index} size={196} stroke={13} label="City health index" sub="out of 100" brand />
+          <div className="row small" style={{ gap: 6, color: h.index >= TREND[TREND.length - 1] ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>{h.index >= TREND[TREND.length - 1] ? <TrendingUp size={15} /> : <TrendingDown size={15} />}{h.index >= TREND[TREND.length - 1] ? '+' : ''}{h.index - TREND[TREND.length - 1]} since last week</div>
+          <div className="ht-scale"><span className="s1">80+ healthy</span><span className="s2">65–79 fair</span><span className="s3">50–64 strained</span><span className="s4">&lt;50 failing</span></div>
         </div>
-        <div className="card" style={{ padding: 20 }}>
-          <div className="row" style={{ marginBottom: 6 }}><b>Last 12 weeks</b><span className="spacer" /><span className="tiny muted">weekly index; this week is live</span></div>
-          <svg viewBox={`-12 -10 ${w + 40} ${hgt + 30}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-            <defs><linearGradient id="hg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#EAAC65" stopOpacity=".3" /><stop offset="1" stopColor="#EAAC65" stopOpacity="0" /></linearGradient><linearGradient id="hl3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".5" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient></defs>
-            {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" /><text x={w + 4} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
-            <path d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#hg)" />
-            <path d={path} fill="none" stroke="url(#hl3)" strokeWidth="2.6" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 6px rgba(240,140,100,.45))' }} />
-            <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="5" fill="#F07A62"><animate attributeName="r" values="5;8;5" dur="2s" repeatCount="indefinite" /></circle>
-            {pts.map((p, i) => i % 2 === 1 && <text key={i} x={p[0]} y={hgt + 18} fontSize="10" fill="var(--tx3)" textAnchor="middle">W{i + 38}</text>)}
-          </svg>
-          <div className="callout" style={{ marginTop: 10 }}>
+        <div className="ht-chart">
+          <div className="row" style={{ marginBottom: 4 }}><b>Last 12 weeks</b><span className="spacer" /><span className="tiny muted">hover the line · this week is live</span></div>
+          <Trend trend={trend} />
+          <div className="callout" style={{ marginTop: 8 }}>
             <AgentMark size="sm" />
             <span><b>What the AI sees: </b>{worst[0].label} is the weakest area ({worst[0].score}), with {worst[0].overdue} of {worst[0].open} requests past target. {lagging.length ? `${lagging.map(d => d.name).join(' and ')} wait${lagging.length === 1 ? 's' : ''} noticeably longer than the city average, so their requests get an equity boost.` : 'Wait times are even across districts.'}</span>
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, marginBottom: 14 }}>
+      <div className="domgrid">
         {h.domains.map((d, i) => {
           const cats = Object.entries(CATEGORIES).filter(([, c]) => c.domain === d.key)
           return (
@@ -163,5 +156,34 @@ export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days wa
         </div>
       </div>
     </div>
+  )
+}
+
+// The trend draws itself in; hovering shows each week's value with a guide line.
+function Trend({ trend }) {
+  const [hov, setHov] = useState(null)
+  const w = 560, hgt = 180
+  const min = Math.floor((Math.min(...trend) - 6) / 10) * 10, max = Math.ceil((Math.max(...trend) + 4) / 10) * 10
+  const pts = trend.map((v, i) => [i * (w / (trend.length - 1)), hgt - ((v - min) / (max - min)) * hgt])
+  const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
+  const move = e => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * (w + 40) - 12; setHov(Math.max(0, Math.min(trend.length - 1, Math.round(x / (w / (trend.length - 1)))))) }
+  const hp = hov !== null && pts[hov]
+  return (
+    <svg className="trend" viewBox={`-12 -14 ${w + 40} ${hgt + 34}`} onMouseMove={move} onMouseLeave={() => setHov(null)}>
+      <defs>
+        <linearGradient id="tg-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#EAAC65" stopOpacity=".22" /><stop offset="1" stopColor="#EAAC65" stopOpacity="0" /></linearGradient>
+        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".55" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient>
+      </defs>
+      {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" strokeDasharray="3 4" /><text x={w + 6} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
+      <path className="tr-area" d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#tg-a)" />
+      <path className="tr-line" d={path} fill="none" stroke="url(#tg-l)" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength="1" />
+      {pts.map((p, i) => <circle key={i} className="tr-dot" cx={p[0]} cy={p[1]} r={hov === i ? 5 : 2.6} style={{ animationDelay: `${0.9 + i * 0.05}s` }} fill={i === pts.length - 1 ? '#F07A62' : 'var(--tx2)'} />)}
+      <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="9" fill="none" stroke="#F07A62" strokeOpacity=".5"><animate attributeName="r" values="5;12;5" dur="2.4s" repeatCount="indefinite" /><animate attributeName="stroke-opacity" values=".6;0;.6" dur="2.4s" repeatCount="indefinite" /></circle>
+      {hp && <g className="tr-hov">
+        <line x1={hp[0]} x2={hp[0]} y1={-6} y2={hgt} stroke="rgba(var(--ink), .25)" strokeDasharray="2 3" />
+        <g transform={`translate(${Math.min(w - 70, Math.max(0, hp[0] - 35))} ${Math.max(-12, hp[1] - 40)})`}><rect width="70" height="26" rx="8" fill="var(--s3)" stroke="rgba(var(--ink), .15)" /><text x="35" y="17" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="var(--tx)">W{hov + 38} · {trend[hov]}</text></g>
+      </g>}
+      {pts.map((p, i) => i % 2 === 1 && <text key={'t' + i} x={p[0]} y={hgt + 18} fontSize="10" fill="var(--tx3)" textAnchor="middle">W{i + 38}</text>)}
+    </svg>
   )
 }

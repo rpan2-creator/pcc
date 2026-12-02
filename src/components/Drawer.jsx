@@ -120,42 +120,44 @@ function ReqBody({ q, s, panel }) {
   const p = priorityOf(q, s)
   const tl = loopOf(q, s).slice(-3).reverse()
   const own = ownerOf(q), tm = timesOf(q, s)
+  const ACT = { decide: 'Decide', assign: q.status === 'new' ? 'Accept and assign' : 'Assign a crew', reschedule: 'Reschedule', overdue: 'Late: act now' }
   return (
     <>
-      <div className="dw-hero">
-        {view === 'photo'
-          ? <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%' }} />
-          : <ReqMap q={q} s={s} />}
-        <div className="seg dw-view" role="tablist" aria-label="Photo or map">
-          <button className={view === 'photo' ? 'on' : ''} onClick={() => setView('photo')}><Camera size={13} />Photo</button>
-          <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}><MapPin size={13} />Map{q.reports.length > 1 ? ` · ${q.reports.length} reports` : ''}</button>
+      {/* 1 · what and where: title first, readable, never over a photo */}
+      <div className="dw-head">
+        <div className="dw-media">
+          {view === 'photo' ? <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%' }} /> : <ReqMap q={q} s={s} />}
+          <div className="seg dw-view" role="tablist" aria-label="Photo or map">
+            <button className={view === 'photo' ? 'on' : ''} onClick={() => setView('photo')}><Camera size={13} />Photo</button>
+            <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}><MapPin size={13} />Map{q.reports.length > 1 ? ` · ${q.reports.length} reports` : ''}</button>
+          </div>
         </div>
-        {view === 'photo' && <div className="dw-hero-t">
-          <div className="row" style={{ gap: 8 }}><span className="id">{q.id}</span><Status q={q} /></div>
-          <h2 className="row" style={{ gap: 10 }}><CatIcon c={q.category} size={32} />{CATEGORIES[q.category].label}</h2>
-          <div className="dw-addr">{q.address} · {districtName(q.district)}</div>
-        </div>}
+        <div className="dw-title">
+          <div className="row" style={{ gap: 8 }}><span className="id">{q.id}</span><Status q={q} /><span className="spacer" /><Priority p={p} showScore={false} /></div>
+          <h2 className="row" style={{ gap: 10 }}><CatIcon c={q.category} size={30} />{CATEGORIES[q.category].label}</h2>
+          <div className="dw-addr2"><MapPin size={13} />{q.address} · {districtName(q.district)}</div>
+        </div>
       </div>
-      <div className="dw-meta">
-        <Priority p={p} showScore={false} />
-        <span><Users size={13} />{q.reports.length} report{q.reports.length === 1 ? '' : 's'}</span>
-        <span><ThumbsUp size={13} />{q.upvotes}</span>
-        <span className={own.confirmed ? '' : 'tbc'}><Building2 size={13} />{own.text}</span>
-      </div>
-      <div className="dw-times">
-        <div><small>City promise</small><b className={tm.late ? 'late' : ''}>{tm.late ? 'Late · ' : 'By '}{tm.dueText}</b></div>
-        <div><small>Crew date</small><b>{tm.etaText}</b></div>
+      {/* 2 · the facts, one grid, same shape */}
+      <div className="dw-facts">
+        <div><small>Owner</small><b className={own.confirmed ? '' : 'tbc'}>{own.confirmed ? short(q.dept) : 'To confirm'}</b></div>
+        <div><small>Reports · votes</small><b>{q.reports.length} · {q.upvotes}</b></div>
         <div><small>Work on site</small><b>about {tm.work} h</b></div>
+        <div><small>City promise</small><b className={tm.late ? 'late' : ''}>{tm.late ? 'Late · ' : 'By '}{tm.dueText}</b></div>
+        <div className="w2"><small>Crew date</small><b>{tm.etaText}</b></div>
       </div>
       <MiniLoop q={q} />
       <AISteps q={q} s={s} p={p} />
-      <div className="dw-action">
+      {/* 3 · the one thing to do now */}
+      <div className={`dw-action m-${mode}`}>
+        {ACT[mode] && <div className="dw-step"><span>Your step</span></div>}
         {mode === 'decide' && <DecidePanel q={q} s={s} />}
         {mode === 'assign' && <AssignPanel q={q} s={s} />}
         {mode === 'reschedule' && <ReschedulePanel q={q} s={s} />}
         {mode === 'overdue' && <OverduePanel q={q} s={s} onAssign={() => setMode('assign')} />}
         {['scheduled', 'in_progress', 'resolved', 'closed', 'merged'].includes(mode) && <StatusPanel q={q} s={s} onChange={() => setMode('assign')} />}
       </div>
+      {/* 4 · how it got here */}
       <div className="dw-sec">
         <div className="dw-h">Latest</div>
         {tl.map((it, i) => (
