@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { HeartPulse, Sparkles, TrendingUp, TrendingDown, MapPin, Wallet, Info, AlertTriangle, ArrowRight, X } from 'lucide-react'
 import { healthOf, isOpen, priorityOf } from '../store.js'
 import { CATEGORIES, DOMAINS, DEPARTMENTS, districtName } from '../data/city.js'
@@ -65,7 +65,7 @@ export default function Health({ s, head, part = 'overview' }) {
           return (
             <div key={d.key} className="card spot lift rowin" style={{ padding: 16, animationDelay: `${i * 50}ms` }}>
               <div className="row" style={{ gap: 8 }}><b className="small" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={d.label}>{d.label}</b><button className="kpi-l" onClick={() => setInfo('area')} title="How this score is made"><b className="mono" style={{ fontSize: 22, color: healthColor(d.score), letterSpacing: '-.03em' }}><Num value={d.score} /></b></button></div>
-              <div className="hbar" style={{ margin: '12px 0' }}><i style={{ width: `${d.score}%`, background: healthColor(d.score) }} /></div>
+              <div className="hbar spec" style={{ margin: '12px 0' }}><i style={{ width: `${d.score}%`, backgroundSize: `${10000 / Math.max(d.score, 1)}% 100%` }} /></div>
               <div className="tiny muted"><b style={{ color: 'var(--tx)' }}>{d.open}</b> open · <button className="kpi-l" onClick={() => setInfo('late')}><b style={{ color: d.overdue ? 'var(--red)' : 'var(--tx)' }}>{d.overdue}</b> late</button> · <button className="kpi-l" onClick={() => setInfo('onTime')}><b style={{ color: 'var(--tx)' }}>{d.onTime === null ? '—' : `${d.onTime}%`}</b> on time</button></div>
               <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}>{cats.map(([k]) => <span key={k} title={CATEGORIES[k].label}><CatIcon c={k} size={30} /></span>)}</div>
             </div>
@@ -126,7 +126,7 @@ function KpiInfo({ k, onClose, now }) {
 }
 
 // MP5: fairness is a map question. Each neighbourhood is coloured by how long its open work waits.
-export const waitColor = (w, avg, gap) => w - avg > gap ? '#DB6851' : w > avg ? '#E9A496' : '#B7B3AD'
+export const waitColor = (w, avg, gap) => w - avg > gap ? '#E8806B' : w > avg ? '#EDB876' : '#9DC2D0'
 export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days waiting', height = 420 }) {
   const avg = h.districts.reduce((a, d) => a + d.wait, 0) / h.districts.length
   const hoods = h.districts.map(d => ({ id: d.id, ll: d.ll, color: waitColor(d.wait, avg, s.rules.equityGap), label: `${d.wait.toFixed(1)} d`, on: d.id === hood }))
@@ -134,7 +134,7 @@ export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days wa
   return (
     <div className="card hoodmap" style={{ marginBottom: 14 }}>
       <div className="cardhead"><MapPin size={15} /><h3>{title}</h3><span className="sub">average age of open requests · click a neighborhood</span>
-        <span className="right hm-key"><span><i style={{ background: '#B7B3AD' }} />at or below average</span><span><i style={{ background: '#E9A496' }} />above average</span><span><i style={{ background: '#DB6851' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
+        <span className="right hm-key"><span><i style={{ background: '#9DC2D0' }} />at or below average</span><span><i style={{ background: '#EDB876' }} />above average</span><span><i style={{ background: '#E8806B' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
       <div className="hm-body">
         <div style={{ padding: 8, flex: 1, minWidth: 0 }}><MapView requests={[]} hoods={hoods} onHood={setHood} now={s.now} height={height} legend={false} /></div>
         <div className="hm-side">
@@ -162,28 +162,32 @@ export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days wa
 // The trend draws itself in; hovering shows each week's value with a guide line.
 function Trend({ trend }) {
   const [hov, setHov] = useState(null)
-  const w = 560, hgt = 180
+  const box = useRef(null), [cw, setCw] = useState(600)
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(([e]) => setCw(e.contentRect.width)); ro.observe(el); return () => ro.disconnect() }, [])
+  const w = Math.max(320, cw - 40), hgt = 200
   const min = Math.floor((Math.min(...trend) - 6) / 10) * 10, max = Math.ceil((Math.max(...trend) + 4) / 10) * 10
   const pts = trend.map((v, i) => [i * (w / (trend.length - 1)), hgt - ((v - min) / (max - min)) * hgt])
   const path = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ')
   const move = e => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * (w + 40) - 12; setHov(Math.max(0, Math.min(trend.length - 1, Math.round(x / (w / (trend.length - 1)))))) }
   const hp = hov !== null && pts[hov]
   return (
-    <svg className="trend" viewBox={`-12 -14 ${w + 40} ${hgt + 34}`} onMouseMove={move} onMouseLeave={() => setHov(null)}>
+    <div ref={box} className="trend-box"><svg className="trend" viewBox={`-12 -14 ${w + 40} ${hgt + 34}`} width={w + 40} height={hgt + 34} onMouseMove={move} onMouseLeave={() => setHov(null)}>
       <defs>
-        <linearGradient id="tg-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F07A62" stopOpacity=".16" /><stop offset="1" stopColor="#F07A62" stopOpacity="0" /></linearGradient>
-        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".3" /><stop offset=".6" stopColor="#F07A62" stopOpacity=".6" /><stop offset="1" stopColor="#F07A62" stopOpacity="1" /></linearGradient>
+        <linearGradient id="tg-a" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".16" /><stop offset=".5" stopColor="#F5B871" stopOpacity=".14" /><stop offset="1" stopColor="#A9CBD8" stopOpacity=".2" /></linearGradient>
+        <linearGradient id="tg-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <mask id="tg-m"><rect x="-12" y="-14" width={w + 40} height={hgt + 34} fill="url(#tg-fade)" /></mask>
+        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" /><stop offset=".5" stopColor="#F5B871" /><stop offset="1" stopColor="#A9CBD8" /></linearGradient>
       </defs>
       {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" strokeDasharray="3 4" /><text x={w + 6} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
-      <path className="tr-area" d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#tg-a)" />
+      <path className="tr-area" d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#tg-a)" mask="url(#tg-m)" />
       <path className="tr-line" d={path} fill="none" stroke="url(#tg-l)" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" pathLength="1" />
-      {pts.map((p, i) => <circle key={i} className="tr-dot" cx={p[0]} cy={p[1]} r={hov === i ? 5 : 2.6} style={{ animationDelay: `${0.9 + i * 0.05}s` }} fill={i === pts.length - 1 ? '#F07A62' : 'var(--tx2)'} />)}
-      <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="9" fill="none" stroke="#F07A62" strokeOpacity=".5"><animate attributeName="r" values="5;12;5" dur="2.4s" repeatCount="indefinite" /><animate attributeName="stroke-opacity" values=".6;0;.6" dur="2.4s" repeatCount="indefinite" /></circle>
+      {pts.map((p, i) => <circle key={i} className="tr-dot" cx={p[0]} cy={p[1]} r={hov === i ? 5 : 2.6} style={{ animationDelay: `${0.9 + i * 0.05}s` }} fill={i === pts.length - 1 ? '#A9CBD8' : 'var(--tx2)'} />)}
+      <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="9" fill="none" stroke="#A9CBD8" strokeOpacity=".5"><animate attributeName="r" values="5;12;5" dur="2.4s" repeatCount="indefinite" /><animate attributeName="stroke-opacity" values=".6;0;.6" dur="2.4s" repeatCount="indefinite" /></circle>
       {hp && <g className="tr-hov">
         <line x1={hp[0]} x2={hp[0]} y1={-6} y2={hgt} stroke="rgba(var(--ink), .25)" strokeDasharray="2 3" />
         <g transform={`translate(${Math.min(w - 70, Math.max(0, hp[0] - 35))} ${Math.max(-12, hp[1] - 40)})`}><rect width="70" height="26" rx="8" fill="var(--s3)" stroke="rgba(var(--ink), .15)" /><text x="35" y="17" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="var(--tx)">W{hov + 38} · {trend[hov]}</text></g>
       </g>}
       {pts.map((p, i) => i % 2 === 1 && <text key={'t' + i} x={p[0]} y={hgt + 18} fontSize="10" fill="var(--tx3)" textAnchor="middle">W{i + 38}</text>)}
-    </svg>
+    </svg></div>
   )
 }

@@ -1281,3 +1281,11 @@ html.zoom .phone-fit { --s: .74 !important; }
 /* Insights lives in the staff console: one civic-red scale, stronger = needs more attention */
 .domgrid .hbar i { background: linear-gradient(90deg, rgba(var(--staff-rgb), .2), rgba(var(--staff-rgb), .7)) !important; }
 .ht-scale .s1::before { background: rgba(var(--ink), .25); } .ht-scale .s2::before { background: rgba(var(--staff-rgb), .35); } .ht-scale .s3::before { background: rgba(var(--staff-rgb), .65); } .ht-scale .s4::before { background: var(--red); }
+/* Insights: the city-wide view, so it uses all three brand colours as one soft spectrum (coral = struggling, blue = healthy) */
+.domgrid .hbar.spec i { background: linear-gradient(90deg, rgba(240,122,98,.85), rgba(245,184,113,.85) 55%, rgba(169,203,216,.95)) 0 0 / 100% 100% no-repeat !important; box-shadow: 0 0 12px -3px rgba(245,184,113,.4); }
+.domgrid .hbar { background: rgba(var(--ink), .07); }
+.ht-scale .s1::before { background: #9DC2D0; } .ht-scale .s2::before { background: #EDB876; } .ht-scale .s3::before { background: #E8806B; } .ht-scale .s4::before { background: var(--red); }
+.trend-box { width: 100%; min-width: 0; overflow: hidden; }
+.trend-box .trend { width: 100%; height: auto; max-width: 100%; }
+.tr-line { filter: drop-shadow(0 4px 10px rgba(245,184,113,.25)); }
+.ht-chart { display: flex; flex-direction: column; gap: 10px; }
