@@ -42,7 +42,7 @@ function Equity({ s }) {
               return (
                 <div key={d.id} className={`eqrow rowin ${hood === d.id ? 'on' : ''}`} style={{ animationDelay: `${i * 25}ms`, cursor: 'pointer' }} onClick={() => setHood(d.id)}>
                   <span className="small" style={{ width: 128, fontWeight: 600 }}>{d.name}</span>
-                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'linear-gradient(90deg, rgba(245,184,113,.5), #E8806B)' : d.wait > avg ? 'linear-gradient(90deg, rgba(169,203,216,.5), #EDB876)' : 'linear-gradient(90deg, rgba(169,203,216,.35), #9DC2D0)' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
+                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'linear-gradient(90deg, rgba(245,184,113,.2), rgba(232,128,107,.6))' : d.wait > avg ? 'linear-gradient(90deg, rgba(169,203,216,.18), rgba(237,184,118,.55))' : 'linear-gradient(90deg, rgba(169,203,216,.12), rgba(157,194,208,.5))' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
                   <span className="mono small" style={{ width: 54, textAlign: 'right', fontWeight: 700 }}>{d.wait.toFixed(1)} d</span>
                   <span style={{ width: 70, textAlign: 'right' }}>{boosted ? <span className="pill" style={{ height: 20, color: "var(--staff)", background: "rgba(var(--staff-rgb), .14)" }}>Boosted</span> : <span className="tiny muted">{d.open} open</span>}</span>
                 </div>

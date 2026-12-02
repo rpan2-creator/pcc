@@ -126,7 +126,7 @@ function KpiInfo({ k, onClose, now }) {
 }
 
 // MP5: fairness is a map question. Each neighbourhood is coloured by how long its open work waits.
-export const waitColor = (w, avg, gap) => w - avg > gap ? '#E8806B' : w > avg ? '#EDB876' : '#9DC2D0'
+export const waitColor = (w, avg, gap) => w - avg > gap ? 'rgba(232,128,107,.6)' : w > avg ? 'rgba(237,184,118,.55)' : 'rgba(157,194,208,.55)'
 export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days waiting', height = 420 }) {
   const avg = h.districts.reduce((a, d) => a + d.wait, 0) / h.districts.length
   const hoods = h.districts.map(d => ({ id: d.id, ll: d.ll, color: waitColor(d.wait, avg, s.rules.equityGap), label: `${d.wait.toFixed(1)} d`, on: d.id === hood }))
@@ -134,7 +134,7 @@ export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days wa
   return (
     <div className="card hoodmap" style={{ marginBottom: 14 }}>
       <div className="cardhead"><MapPin size={15} /><h3>{title}</h3><span className="sub">average age of open requests · click a neighborhood</span>
-        <span className="right hm-key"><span><i style={{ background: '#9DC2D0' }} />at or below average</span><span><i style={{ background: '#EDB876' }} />above average</span><span><i style={{ background: '#E8806B' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
+        <span className="right hm-key"><span><i style={{ background: 'rgba(157,194,208,.55)' }} />at or below average</span><span><i style={{ background: 'rgba(237,184,118,.55)' }} />above average</span><span><i style={{ background: 'rgba(232,128,107,.6)' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
       <div className="hm-body">
         <div style={{ padding: 8, flex: 1, minWidth: 0 }}><MapView requests={[]} hoods={hoods} onHood={setHood} now={s.now} height={height} legend={false} /></div>
         <div className="hm-side">
@@ -173,10 +173,10 @@ function Trend({ trend }) {
   return (
     <div ref={box} className="trend-box"><svg className="trend" viewBox={`-12 -14 ${w + 40} ${hgt + 34}`} width={w + 40} height={hgt + 34} onMouseMove={move} onMouseLeave={() => setHov(null)}>
       <defs>
-        <linearGradient id="tg-a" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".16" /><stop offset=".5" stopColor="#F5B871" stopOpacity=".14" /><stop offset="1" stopColor="#A9CBD8" stopOpacity=".2" /></linearGradient>
+        <linearGradient id="tg-a" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".08" /><stop offset=".5" stopColor="#F5B871" stopOpacity=".07" /><stop offset="1" stopColor="#A9CBD8" stopOpacity=".11" /></linearGradient>
         <linearGradient id="tg-fade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
         <mask id="tg-m"><rect x="-12" y="-14" width={w + 40} height={hgt + 34} fill="url(#tg-fade)" /></mask>
-        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" /><stop offset=".5" stopColor="#F5B871" /><stop offset="1" stopColor="#A9CBD8" /></linearGradient>
+        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".5" /><stop offset=".5" stopColor="#F5B871" stopOpacity=".55" /><stop offset="1" stopColor="#A9CBD8" stopOpacity=".75" /></linearGradient>
       </defs>
       {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" strokeDasharray="3 4" /><text x={w + 6} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
       <path className="tr-area" d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#tg-a)" mask="url(#tg-m)" />

@@ -1289,3 +1289,14 @@ html.zoom .phone-fit { --s: .74 !important; }
 .trend-box .trend { width: 100%; height: auto; max-width: 100%; }
 .tr-line { filter: drop-shadow(0 4px 10px rgba(245,184,113,.25)); }
 .ht-chart { display: flex; flex-direction: column; gap: 10px; }
+/* Insights, lighter: colour as a tint, not paint */
+.domgrid .hbar.spec i { background: linear-gradient(90deg, rgba(240,122,98,.4), rgba(245,184,113,.45) 55%, rgba(169,203,216,.6)) 0 0 / 100% 100% no-repeat !important; box-shadow: 0 0 10px -4px rgba(245,184,113,.25); }
+.ht-scale .s1::before { background: rgba(157,194,208,.6); } .ht-scale .s2::before { background: rgba(237,184,118,.6); } .ht-scale .s3::before { background: rgba(232,128,107,.6); } .ht-scale .s4::before { background: rgba(229,72,77,.7); }
+.tr-line { filter: drop-shadow(0 4px 10px rgba(245,184,113,.12)); }
+.hm-key i { opacity: 1; }
+/* dark theme: pastel tints instead of see-through paint, so nothing turns muddy on the dark glass */
+:root:not([data-theme="light"]) [id^="hr"] stop:nth-child(1), [data-theme="dark"] [id^="hr"] stop:nth-child(1), [data-theme="dark"] #tg-l stop:nth-child(1) { stop-color: #F6B3A5; stop-opacity: .7; }
+[data-theme="dark"] [id^="hr"] stop:nth-child(2), [data-theme="dark"] #tg-l stop:nth-child(2) { stop-color: #F8D6AA; stop-opacity: .72; }
+[data-theme="dark"] [id^="hr"] stop:nth-child(3), [data-theme="dark"] #tg-l stop:nth-child(3) { stop-color: #CFE3EA; stop-opacity: .8; }
+[data-theme="dark"] .domgrid .hbar.spec i { background: linear-gradient(90deg, rgba(246,179,165,.6), rgba(248,214,170,.62) 55%, rgba(207,227,234,.72)) 0 0 / 100% 100% no-repeat !important; }
+[data-theme="dark"] .ht-scale .s1::before { background: rgba(207,227,234,.75); } [data-theme="dark"] .ht-scale .s2::before { background: rgba(248,214,170,.75); } [data-theme="dark"] .ht-scale .s3::before { background: rgba(246,179,165,.75); }
