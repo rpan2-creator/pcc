@@ -13,7 +13,7 @@ function rng(seed) {
   }
 }
 
-const FIRST = ['Priya', 'Marcus', 'Elena', 'Tom', 'Aisha', 'Daniel', 'Grace', 'Luis', 'Nora', 'Sam', 'Wei', 'Fatima', 'Owen', 'Hannah', 'Jamal', 'Rosa', 'Ken', 'Maya', 'Ibrahim', 'Claire', 'Diego', 'Lena', 'Victor', 'Amara', 'Ben', 'Yuki', 'Tariq', 'Zoe', 'Paul', 'Ines', 'Kofi', 'Mei', 'Arjun', 'Sofia']
+const FIRST = ['Anya', 'Marcus', 'Elena', 'Tom', 'Aisha', 'Daniel', 'Grace', 'Luis', 'Nora', 'Sam', 'Wei', 'Fatima', 'Owen', 'Hannah', 'Jamal', 'Rosa', 'Ken', 'Maya', 'Ibrahim', 'Claire', 'Diego', 'Lena', 'Victor', 'Amara', 'Ben', 'Yuki', 'Tariq', 'Zoe', 'Paul', 'Ines', 'Kofi', 'Mei', 'Arjun', 'Sofia']
 const LAST = ['Shah', 'Okafor', 'Novak', 'Brennan', 'Haddad', 'Kim', 'Alvarez', 'Murphy', 'Chen', 'Patel', 'Silva', 'Becker', 'Nguyen', 'Rossi', 'Adeyemi', 'Lund', 'Morales', 'Weber', 'Costa', 'Doyle']
 
 export const TEXTS = {
@@ -161,7 +161,7 @@ export function makeSeed() {
       .forEach(q => { const cs = byDept[q.dept]; if (cs) q.crew = cs[k++ % cs.length].id })
     // a crew is on site at one place at a time
     const seen = new Set()
-    requests.filter(q => q.status === 'in_progress' && q.crew).sort((a, b) => (b.id === 'REQ-2050') - (a.id === 'REQ-2050')).forEach(q => { if (seen.has(q.crew)) q.status = 'scheduled'; else seen.add(q.crew) }) }
+    requests.filter(q => q.status === 'in_progress' && q.crew).sort((a, b) => (b.id === 'REQ-2050') - (a.id === 'REQ-2050')).forEach(q => { if (seen.has(q.crew) || q.crew === 'C-PW2') q.status = 'scheduled'; else seen.add(q.crew) }) }
 
   // crew 2 closed a few jobs yesterday, and dispatch has notes about today's route
   requests.filter(q => q.status === 'closed' && q.dept === 'publicworks').slice(0, 4).forEach((q, i) => {

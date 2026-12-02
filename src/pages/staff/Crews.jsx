@@ -25,7 +25,8 @@ function routeOf(jobs) {
   const first = jobs.filter(q => q.status === 'in_progress')
   const pool = jobs.filter(q => q.status !== 'in_progress').sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
   const out = [...first]
-  if (!out.length && pool.length) out.push(pool.shift())
+  // with nobody on site yet, start at the most urgent stop (most reports and votes), then drive to the nearest
+  if (!out.length && pool.length) { pool.sort((a, b) => (b.reports.length * 3 + b.upvotes) - (a.reports.length * 3 + a.upvotes)); out.push(pool.shift()) }
   let cur = out[out.length - 1]
   while (pool.length) { pool.sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y)); cur = pool.shift(); out.push(cur) }
   return out

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Map as MapIcon, Plus, ListChecks, Inbox as InboxIcon, User, Image as ImageIcon, Pencil, Languages, Home as HomeIcon, HeartPulse, ChevronUp, ChevronDown, Camera, MapPin, ChevronLeft, Check, Sparkles, Bell, BellRing, Search, Clock3, ChevronRight, Snowflake, X, Phone, Mail, Wallet, Building2, HardHat, ArrowRight, Users } from 'lucide-react'
 import { PhoneLayout } from '../components/Shell.jsx'
 import MapView from '../components/MapView.jsx'
@@ -361,7 +362,7 @@ function Issue({ s, id }) {
           <div className="tiny muted" style={{ fontWeight: 700, margin: '6px 4px 8px' }}>From the city</div>
           {msgs.map(m => <div key={m.id} className="bubble bot" style={{ marginBottom: 8 }}><div className="tiny muted row" style={{ marginBottom: 3, gap: 5 }}>{!m.from || m.from === 'PCC assistant' ? <><AgentMark size="sm" />PCC assistant (AI)</> : <><Building2 size={11} />{m.from}, City of Pittsburgh</>} · {day(m.at)}, {time(m.at)}</div>{m.text}</div>)}
         </>}
-        {fx && <div className="donefx" aria-live="polite"><span><Check size={34} strokeWidth={3} /></span><b>Thanks, Priya. It's closed.</b></div>}
+        {fx && document.querySelector('.screen') && createPortal(<div className="donefx" aria-live="polite"><span><Check size={34} strokeWidth={3} /></span><b>Thanks, Priya. It's closed.</b></div>, document.querySelector('.screen'))}
         <div className="tiny muted" style={{ fontWeight: 700, margin: '14px 4px 8px' }}>Location</div>
         <div className="lcard" style={{ padding: 0, overflow: 'hidden' }}><MapView requests={[q]} selected={q.id} theme="light" height={160} compact legend={false} tags={false} interactive={false} now={s.now} initial="focus" home={HOME} /></div>
       </div>

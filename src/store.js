@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
 import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, addressOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v12'
+const KEY = 'pcc-state-v13'
 const H = 3600e3, D = 24 * H
 
 let state = load()

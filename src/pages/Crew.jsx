@@ -28,7 +28,8 @@ function routeOf(jobs) {
   const first = jobs.filter(q => q.status === 'in_progress')
   const pool = jobs.filter(q => q.status !== 'in_progress').sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
   const out = [...first]
-  if (!out.length && pool.length) out.push(pool.shift())
+  // with nobody on site yet, start at the most urgent stop (most reports and votes), then drive to the nearest
+  if (!out.length && pool.length) { pool.sort((a, b) => (b.reports.length * 3 + b.upvotes) - (a.reports.length * 3 + a.upvotes)); out.push(pool.shift()) }
   let cur = out[out.length - 1]
   while (pool.length) { pool.sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y)); cur = pool.shift(); out.push(cur) }
   return out
@@ -151,7 +152,7 @@ function NextCard({ s, q, crew }) {
         <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ width: 76, aspectRatio: '1', borderRadius: 16, flex: 'none' }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="nj-k"><span className="jn">1</span>Up next<span className="spacer" /><span className="stp" style={{ color: st.c, background: st.c + '18' }}>{st.label}</span></div>
-          <b>{CATEGORIES[q.category].label}</b>
+          <b>{CATEGORIES[q.category].label}{isNew(q, s) && <span className="newpill">New</span>}</b>
           <div className="tiny muted" style={{ marginTop: 2 }}>{q.address} · {districtName(q.district)}</div>
           <div className="row tiny" style={{ gap: 10, marginTop: 6 }}><span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span><span className="muted">{q.reports.length} report{q.reports.length === 1 ? "" : "s"}</span><span className="muted"><Truck size={11} style={{ verticalAlign: -1 }} /> ~12 min</span></div>
         </div>
@@ -161,6 +162,8 @@ function NextCard({ s, q, crew }) {
   )
 }
 
+// a job dispatch added in the last few hours gets a "New" tag in the crew's list
+const isNew = (q, s) => q.timeline.some(t => /assigned|expedited|rebooked/.test(t.text) && s.now - t.at < 8 * 36e5)
 function JobRow({ q, s, i, prev }) {
   const p = priorityOf(q, s), st = stateOf(q)
   return (
@@ -168,7 +171,7 @@ function JobRow({ q, s, i, prev }) {
       <span className="jn">{i + 1}</span>
       <CatIcon c={q.category} size={34} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <b style={{ fontSize: 13.5 }}>{CATEGORIES[q.category].label}</b>
+        <b style={{ fontSize: 13.5 }}>{CATEGORIES[q.category].label}{isNew(q, s) && <span className="newpill">New</span>}</b>
         <div className="tiny muted" style={{ marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{q.address}</div>
         <div className="row tiny" style={{ gap: 8, marginTop: 4 }}>
           <span style={{ color: LV[p.level], fontWeight: 750 }}>{LEVEL[p.level]}</span>
