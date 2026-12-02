@@ -1,8 +1,10 @@
 // The request drawer (outline 4.4): opens over any staff page, shows only the action for
 // the step this request is on, and closes itself when the step is done.
 import { useEffect, useState } from 'react'
-import { Lock, X, ChevronUp, ChevronDown, ArrowRight, Check, Sparkles, CalendarCheck, HardHat, Clock3, Send, Building2, Snowflake, Hourglass, CheckCircle2, Smartphone, Users, ThumbsUp, Zap, CalendarClock, MessageSquareQuote, Wrench, Pencil } from 'lucide-react'
-import { useStore, priorityOf, etaOf, decideReview, assign, rebook, expedite, changeCommitment, decideProposal, pushToast, lastUndoable, STAGES, STAGE_IX, getState } from '../store.js'
+import { Lock, X, ChevronUp, ChevronDown, ArrowRight, Check, Sparkles, Camera, MapPin, Route as RouteIcon, CalendarCheck, HardHat, Clock3, Send, Building2, Snowflake, Hourglass, CheckCircle2, Smartphone, Users, ThumbsUp, Zap, CalendarClock, MessageSquareQuote, Wrench, Pencil } from 'lucide-react'
+import { useStore, priorityOf, etaOf, decideReview, assign, rebook, expedite, changeCommitment, decideProposal, pushToast, lastUndoable, STAGES, STAGE_IX, getState, ownerOf, timesOf, requestChange } from '../store.js'
+import MapView from './MapView.jsx'
+import { crewPos, dayPlan, fmtClock } from '../crews.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { useSession, closeDrawer, openDrawer, useMe, can, why, hoursLeft } from '../session.js'
 import { Photo, CatIcon, Status, Priority, AgentMark, Conf, stateKey, LEVEL } from './ui.jsx'
@@ -14,27 +16,46 @@ import { loopOf } from '../pages/RequestDetail.jsx'
 const D = 864e5, H = 36e5
 const short = k => DEPARTMENTS[k]?.short || k
 
-// The words on an inbox card, bell item and drawer header.
+// The words on an inbox card, bell item and drawer header, in three layers (X6):
+// what it is, who it waits on and for how long, and what the AI suggests. Plus what the AI
+// already prepared (A3), so the person only confirms.
+const hrs = ms => { const h = ms / H; return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days` }
 export function itemText(it, s) {
   if (it.kind === 'approve') {
     const pr = it.proposal
-    return { title: pr.title, why: `Changes plow times on ${pr.diff.filter(d => d.delta > 0.25).length} streets. Needs an admin.`, action: 'Review plan' }
+    const n = pr.diff.filter(d => d.delta > 0.25).length
+    return { title: pr.title, who: `Waiting on an admin · proposed ${hrs(s.now - pr.at)} ago`, ai: `New plow times for ${n} streets; emergency routes keep theirs`, why: `Changes plow times on ${n} streets. Needs an admin.`, action: 'Review plan', prep: ['Impact checked', `${n} resident messages drafted`] }
   }
   const q = it.q, pct = Math.round(q.confidence * 100)
   const title = `${CATEGORIES[q.category].label} · ${q.address}`
+  const age = s.now - q.createdAt
+  const dept = short(q.dept)
   if (it.kind === 'decide') {
-    if (q.reviewKind === 'route') return { title, why: `AI is only ${pct}% sure: ${short(q.guess)} or ${short(q.alt)}?`, action: 'Choose department' }
-    if (q.reviewKind === 'category') return { title, why: `AI is only ${pct}% sure: ${CATEGORIES[q.guess].label.toLowerCase()} or ${CATEGORIES[q.alt].label.toLowerCase()}?`, action: 'Choose type' }
-    return { title, why: `AI is only ${pct}% sure it is the same problem as ${q.guess}`, action: 'Compare' }
+    const ai = q.reviewKind === 'route' ? `AI leans ${short(q.guess)} (${pct}%), could be ${short(q.alt)}` : q.reviewKind === 'category' ? `AI leans ${CATEGORIES[q.guess].label.toLowerCase()} (${pct}%), could be ${CATEGORIES[q.alt].label.toLowerCase()}` : `AI thinks it may be ${q.guess} (${pct}% sure)`
+    return { title, who: `Waiting on Operations to decide · reported ${hrs(age)} ago`, ai, why: `AI is only ${pct}% sure. ${ai}.`, action: q.reviewKind === 'route' ? 'Choose department' : q.reviewKind === 'category' ? 'Choose type' : 'Compare', prep: ['Both options checked', 'Similar past cases found', 'Resident reply drafted'] }
   }
-  if (it.kind === 'blocked') return { title, why: `Crew flagged: ${q.blocked}`, action: 'Reschedule' }
+  if (it.kind === 'blocked') return { title, who: `Waiting on ${dept} to rebook · flagged ${hrs(s.now - (q.timeline.filter(t => /could not finish/.test(t.text)).slice(-1)[0]?.at || s.now))} ago`, warn: true, ai: /department|gas|water/i.test(q.blocked || '') ? 'AI suggests booking Water & Sewer with the crew' : 'AI suggests the same crew tomorrow', why: `Crew flagged: ${q.blocked}`, action: 'Reschedule', prep: ['Other team’s free days checked', 'New date message drafted'] }
   if (it.kind === 'overdue') {
     const h = hoursLeft(q, s)
-    return { title, why: q.flags.includes('escalated') ? `Still no crew after a reminder to ${short(q.dept)}` : `${Math.max(0, Math.round(h))} h left on the promise to residents. ${short(q.dept)} was reminded.`, action: 'Expedite' }
+    const crew = recommendCrew(q, s)
+    return { title, who: h < 0 ? `Waiting on ${dept} · ${hrs(-h * H)} past the promise` : `Waiting on ${dept} · ${Math.max(0, Math.round(h))} h left on the promise`, warn: true, ai: `AI suggests booking ${crew?.name || 'a free crew'} today`, why: q.flags.includes('escalated') ? `Still no crew after a reminder to ${dept}` : `${Math.max(0, Math.round(h))} h left on the promise to residents. ${dept} was reminded.`, action: 'Expedite', prep: ['Free crew found', 'Apology and new date drafted'] }
   }
   const crew = recommendCrew(q, s)
-  if (it.kind === 'accept') return { title, why: `High priority${q.nearby ? `, near ${q.nearby}` : ''}. AI suggests ${crew?.name || 'a crew'}.`, action: 'Accept & assign' }
-  return { title, why: q.flags.includes('reopened') ? 'Reopened: a resident says it is still a problem' : `Accepted by ${short(q.dept)}, no crew yet`, action: 'Assign crew' }
+  const d = crew ? crewDistance(crew, q, s) : null
+  if (it.kind === 'accept') {
+    // the 4-hour clock starts when the AI made it high priority (or opened it)
+    const since = s.audit.filter(a => a.reqId === q.id && ['priority', 'route', 'merge'].includes(a.kind)).map(a => a.at).sort((a, b) => a - b)[0] || q.createdAt
+    const over = (s.now - since) / H - 4
+    return { title, who: over > 0 ? `Waiting on ${dept} to accept · ${hrs(over * H)} over the 4-hour target` : `Waiting on ${dept} to accept · ${hrs(-over * H)} left`, warn: over > 0, ai: `AI suggests ${crew?.name || 'a crew'}${d ? `, ${d.toFixed(1)} km away` : ''}`, why: `High priority${q.nearby ? `, near ${q.nearby}` : ''}. AI suggests ${crew?.name || 'a crew'}.`, action: 'Accept & assign', prep: ['Crew picked', 'Resident message drafted', q.nearby ? 'School route checked' : 'Underground lines checked'] }
+  }
+  const acc = q.timeline.filter(t => /accepted/i.test(t.text)).slice(-1)[0]?.at || q.createdAt
+  return { title, who: q.flags.includes('reopened') ? `Waiting on ${dept} to send a crew back · reopened by a resident` : `Waiting on ${dept} to book a crew · accepted ${hrs(s.now - acc)} ago`, warn: q.flags.includes('reopened'), ai: `AI suggests ${crew?.name || 'a crew'}${d ? `, ${d.toFixed(1)} km away` : ''}`, why: q.flags.includes('reopened') ? 'Reopened: a resident says it is still a problem' : `Accepted by ${dept}, no crew yet`, action: 'Assign crew', prep: ['Crew picked', 'Resident message drafted'] }
+}
+// km from the crew's nearest booked job (or its yard) to this request
+export function crewDistance(c, q, s) {
+  const jobs = s.requests.filter(r => r.crew === c.id && ['scheduled', 'in_progress'].includes(r.status))
+  const near = jobs.length ? Math.min(...jobs.map(r => Math.hypot(r.x - q.x, r.y - q.y))) : Math.hypot(455 - q.x, 318 - q.y)
+  return Math.max(0.2, near * 4.2 / 1000)
 }
 
 // The free crew whose booked work is closest to this request.
@@ -94,27 +115,40 @@ export default function Drawer() {
 
 function ReqBody({ q, s, panel }) {
   const [mode, setMode] = useState(panel || modeOf(q, s))
+  const [view, setView] = useState('photo')
   useEffect(() => { setMode(panel || modeOf(q, s)) }, [q.status, q.flags.join()])
   const p = priorityOf(q, s)
   const tl = loopOf(q, s).slice(-3).reverse()
+  const own = ownerOf(q), tm = timesOf(q, s)
   return (
     <>
       <div className="dw-hero">
-        <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%' }} />
-        <div className="dw-hero-t">
+        {view === 'photo'
+          ? <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ borderRadius: 0, aspectRatio: 'auto', height: '100%' }} />
+          : <ReqMap q={q} s={s} />}
+        <div className="seg dw-view" role="tablist" aria-label="Photo or map">
+          <button className={view === 'photo' ? 'on' : ''} onClick={() => setView('photo')}><Camera size={13} />Photo</button>
+          <button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}><MapPin size={13} />Map{q.reports.length > 1 ? ` · ${q.reports.length} reports` : ''}</button>
+        </div>
+        {view === 'photo' && <div className="dw-hero-t">
           <div className="row" style={{ gap: 8 }}><span className="id">{q.id}</span><Status q={q} /></div>
           <h2 className="row" style={{ gap: 10 }}><CatIcon c={q.category} size={32} />{CATEGORIES[q.category].label}</h2>
           <div className="dw-addr">{q.address} · {districtName(q.district)}</div>
-        </div>
+        </div>}
       </div>
       <div className="dw-meta">
         <Priority p={p} showScore={false} />
         <span><Users size={13} />{q.reports.length} report{q.reports.length === 1 ? '' : 's'}</span>
         <span><ThumbsUp size={13} />{q.upvotes}</span>
-        <span><Clock3 size={13} />open {ago(q.createdAt, s.now)}</span>
-        <span><Building2 size={13} />{short(q.dept)}</span>
+        <span className={own.confirmed ? '' : 'tbc'}><Building2 size={13} />{own.text}</span>
+      </div>
+      <div className="dw-times">
+        <div><small>City promise</small><b className={tm.late ? 'late' : ''}>{tm.late ? 'Late · ' : 'By '}{tm.dueText}</b></div>
+        <div><small>Crew date</small><b>{tm.etaText}</b></div>
+        <div><small>Work on site</small><b>about {tm.work} h</b></div>
       </div>
       <MiniLoop q={q} />
+      <AISteps q={q} s={s} p={p} />
       <div className="dw-action">
         {mode === 'decide' && <DecidePanel q={q} s={s} />}
         {mode === 'assign' && <AssignPanel q={q} s={s} />}
@@ -130,6 +164,54 @@ function ReqBody({ q, s, panel }) {
         <Link to={`/ops/requests/${q.id}`} className="dw-full" onClick={closeDrawer}>Full timeline, reports and resident view<ArrowRight size={13} /></Link>
       </div>
     </>
+  )
+}
+
+// Points around a request where each merged report came from (stable per report).
+export function reportSpots(q) {
+  return q.reports.slice(0, 16).map((rid, i) => {
+    const h = [...rid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7)
+    const ang = (h / 997) * Math.PI * 2 + i, r = 7 + (h % 13)
+    return { x: q.x + Math.cos(ang) * r, y: q.y + Math.sin(ang) * r * 0.8 }
+  })
+}
+// MP2: this request on the map, its merged reports joined to it, the school or stop that
+// raises the risk, and where the suggested crew is now.
+function ReqMap({ q, s }) {
+  const crew = q.crew ? s.crews.find(c => c.id === q.crew) : recommendCrew(q, s)
+  const pos = crew && crewPos(crew, s)
+  const d = crew && crewDistance(crew, q, s)
+  const pois = q.nearby ? [{ x: q.x - 14, y: q.y - 10, kind: /hospital/i.test(q.nearby) ? 'hospital' : /bus/i.test(q.nearby) ? 'bus' : 'school', label: q.nearby.replace(/^a /, '') }] : []
+  return (
+    <div className="dw-map">
+      <MapView requests={[q]} selected={q.id} now={s.now} height="100%" initial="focus" focusZoom={15.3} controls={false} compact legend={false} tags={false}
+        spokes={q.reports.length > 1 ? { center: q, pts: reportSpots(q).slice(1) } : null} pois={pois}
+        crews={pos ? [{ ...pos, id: crew.id, name: crew.name, on: true, label: `${crew.name.replace('Public Works ', '')} · ${d.toFixed(1)} km` }] : []} />
+      <div className="dw-mapkey"><span><i className="rp" />{q.reports.length} resident report{q.reports.length === 1 ? '' : 's'}, merged</span>{pos && <span><i className="tk" />{q.crew ? 'Booked crew' : 'Suggested crew'}</span>}{pois.length > 0 && <span><i className="pi" />Raises the risk</span>}</div>
+    </div>
+  )
+}
+
+// A4: what the AI already did on this request, before a person saw it.
+function AISteps({ q, s, p }) {
+  const [open, setOpen] = useState(false)
+  const cat = CATEGORIES[q.category], pct = Math.round(q.confidence * 100)
+  const steps = [
+    ['Read the photo and the words', q.category === 'pothole' ? 'Pothole, about 60 cm across, in the driving lane' : `${cat.label} in the resident's photo`, '311 intake'],
+    ['Sorted it', q.status === 'review' ? `Only ${pct}% sure, below the ${s.rules.threshold}% it needs` : `${cat.label} · ${pct}% sure`, null],
+    ['Checked for duplicates', q.reports.length > 1 ? `Merged ${q.reports.length - 1} matching reports within 40 m` : 'No open request of this type within 60 m', '311 intake'],
+    ['Checked the city map', q.nearby ? `Next to ${q.nearby}; ${/pothole|sidewalk|leak/.test(q.category) ? 'gas line 2 m under the street' : 'no utilities in the way'}` : 'No school or hospital within 200 m', 'GIS'],
+    q.status === 'review' ? ['Stopped and asked a person', q.reviewNote, null] : ['Ranked it', `${LEVEL[p.level]} priority, ${p.score} of 100`, 'Priority rules'],
+  ]
+  return (
+    <div className={`aisteps ${open ? 'open' : ''}`}>
+      <button className="as-h" onClick={() => setOpen(o => !o)} aria-expanded={open}>
+        <AgentMark size="sm" /><b>The AI already did {steps.length} steps</b>
+        <span className="as-dots">{steps.map((_, i) => <i key={i} />)}</span>
+        <ChevronDown size={15} className="chev" />
+      </button>
+      {open && <ol>{steps.map(([t, d, tool], i) => <li key={i} style={{ animationDelay: `${i * 50}ms` }}><span className="n">{i + 1}</span><div><b>{t}</b><small>{d}</small></div>{tool && <span className="toolchip">{tool}</span>}</li>)}</ol>}
+    </div>
   )
 }
 
@@ -182,6 +264,7 @@ function DecidePanel({ q, s }) {
         {opts.map(([v, label, c], i) => (
           <Choice key={v} on={pick === v} onClick={() => setPick(v)} title={label} tag={i === 0 ? 'AI leans here' : null}>
             <span className="cbar"><i style={{ width: `${c}%` }} /><span>{c}%</span></span>
+            <Evidence q={q} s={s} v={v} i={i} rep={rep} />
           </Choice>
         ))}
       </div>
@@ -190,6 +273,30 @@ function DecidePanel({ q, s }) {
         <Act need="decide" disabled={!pick} onClick={go}>{pick ? (q.reviewKind === 'route' ? `Send to ${short(pick)}` : 'Confirm') : 'Pick one'}</Act>
       </div>
     </>
+  )
+}
+
+// X7: what each option rests on: the words that point to it, the photos, and past cases.
+const CUE = { water: /drain|water|flood|leak|sewer|pool/i, parks: /tree|branch|root|leaves|park/i, publicworks: /sidewalk|road|pothole|pavement|curb/i, transport: /light|signal|sign|flash/i, code: /building|heat|noise|rat/i, sanitation: /trash|dump|graffiti/i }
+function Evidence({ q, s, v, i, rep }) {
+  const words = (rep?.text || '').split(/[ ,.]+/)
+  if (q.reviewKind === 'merge') {
+    const other = s.requests.find(x => x.id === q.guess)
+    return (
+      <span className="evid" onClick={e => e.stopPropagation()}>
+        {i === 0 && other ? <><span className="ev-ph"><Photo c={q.category} seed={1} style={{ width: 46, aspectRatio: '1', borderRadius: 8 }} /><Photo c={q.category} seed={3} style={{ width: 46, aspectRatio: '1', borderRadius: 8 }} /></span><span className="ev-t">60 m apart · same type · the walls in the two photos differ</span></>
+          : <span className="ev-t">7 of the last 9 graffiti reports this close were separate walls</span>}
+      </span>
+    )
+  }
+  const key = q.reviewKind === 'route' ? v : CATEGORIES[v]?.dept
+  const cue = words.filter(w => CUE[key]?.test(w)).slice(0, 2)
+  const past = i === 0 ? [8, 6] : [8, 2]
+  return (
+    <span className="evid" onClick={e => e.stopPropagation()}>
+      {i === 0 && <span className="ev-ph"><Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ width: 46, aspectRatio: '1', borderRadius: 8 }} /></span>}
+      <span className="ev-t">{cue.length ? <>The report says <b>“{cue.join('”, “')}”</b>. </> : null}Last 90 days: {past[1]} of {past[0]} similar reports nearby went {q.reviewKind === 'route' ? `to ${DEPARTMENTS[v].short}` : `as ${CATEGORIES[v].label.toLowerCase()}`}.</span>
+    </span>
   )
 }
 
@@ -207,10 +314,12 @@ function AssignPanel({ q, s }) {
     <>
       <PanelHead icon={<CalendarCheck size={15} />} title={q.status === 'new' ? 'Accept and assign a crew' : 'Assign a crew'} sub={`${DEPARTMENTS[q.dept].name}. The job appears in the crew's app.`} />
       <div className="choices">
-        {crews.map(x => (
-          <Choice key={x.id} on={crew === x.id} onClick={() => setCrew(x.id)} title={x.name} tag={x.id === rec?.id ? 'AI suggests' : null} sub={`${x.lead} · ${x.status === 'available' ? 'free now' : 'on a job'} · ${load(x)} booked`} />
-        ))}
+        {crews.map(x => {
+          const d = crewDistance(x, q, s)
+          return <Choice key={x.id} on={crew === x.id} onClick={() => setCrew(x.id)} title={x.name} tag={x.id === rec?.id ? `AI suggests · closest, ${d.toFixed(1)} km` : null} sub={`${x.lead} · ${d.toFixed(1)} km away · ${x.status === 'available' ? 'free now' : 'on a job'} · ${load(x)} booked`} />
+        })}
       </div>
+      {c && <Impact q={q} s={s} c={c} when={when} />}
       <div className="dw-h" style={{ marginTop: 14 }}>When</div>
       <div className="seg datechips">{[0.3, 1, 2, 3].map(v => <button key={v} className={when === v ? 'on' : ''} onClick={() => setWhen(v)}>{dayName(v)}</button>)}</div>
       <div className="preview"><Smartphone size={13} /><span>Residents get: “A {short(q.dept)} crew is scheduled for {dayName(when).toLowerCase()}.”</span></div>
@@ -219,6 +328,23 @@ function AssignPanel({ q, s }) {
         <Act need="assign" disabled={!crew} onClick={go}>Confirm and notify residents</Act>
       </div>
     </>
+  )
+}
+
+// X8: what picking this crew does to the rest of its day, before anyone confirms.
+function Impact({ q, s, c, when }) {
+  const plan = dayPlan(c, s)
+  const d = crewDistance(c, q, s)
+  const others = plan.route.filter(x => x.id !== q.id).length
+  const add = Math.round(timesOf(q, s).work * 60 + 15)
+  const today = when < 0.6
+  const ends = plan.finish + add * 60e3
+  return (
+    <div className="impact2">
+      <div><RouteIcon size={13} /><span><b>+{d.toFixed(1)} km</b> of driving for {c.name}</span></div>
+      <div><Clock3 size={13} /><span>{others ? <>{today ? 'Their' : 'On that day their'} {others} other stop{others === 1 ? '' : 's'} move about <b>{add} min</b> later</> : 'No other stops are affected'}</span></div>
+      {today && <div className={ends > plan.end ? 'warn' : ''}><HardHat size={13} /><span>Day ends about <b>{fmtClock(ends)}</b>{ends > plan.end ? ' · past the 5 PM shift end' : ''}</span></div>}
+    </div>
   )
 }
 
@@ -324,9 +450,11 @@ function PlanBody({ pr, s }) {
   )
 }
 
-// local copy to avoid a circular import with Shell
+// local copy to avoid a circular import with Shell. Without permission the button becomes a
+// plain note and a way to ask someone who can (X9), not a dead control.
 function Act({ need, className = 'btn primary', children, onClick, disabled }) {
   const m = useMe()
   const ok = can(need, m)
-  return <span className={`act ${ok ? '' : 'locked'}`} data-tip={ok ? undefined : why(need, m)}><button className={className} disabled={!ok || disabled} onClick={onClick}>{!ok && <Lock size={12} />}{children}</button></span>
+  if (!ok) return <span className="ro-note"><Lock size={12} />{m.role === 'viewer' ? 'View only' : 'Admins do this'}<button className="btn sm" onClick={() => requestChange(`do this step (${need})`, m.name, m.role === 'viewer' ? 'a handler' : 'an admin')}>Ask {m.role === 'viewer' ? 'a handler' : 'an admin'}</button></span>
+  return <button className={className} disabled={disabled} onClick={onClick}>{children}</button>
 }

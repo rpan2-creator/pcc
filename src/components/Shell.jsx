@@ -1,7 +1,8 @@
 import QRCode from 'qrcode'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { HardHat, Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, RotateCcw, PlayCircle, Truck, X, ArrowRight, Sparkles, Check, ChevronLeft, Search, Bell, Inbox, List, HeartPulse, Settings as SettingsIcon, FlaskConical, LogOut, CircleHelp, Undo2, ShieldAlert, Clock3, CornerDownLeft, Map as MapIcon, Database, History, SlidersHorizontal, Users, Snowflake, Plug, Info, Lock } from 'lucide-react'
-import { useStore, dismissToast, undo, undoImpact, reset, triggerStorm, breakPlows, setGuided, isOpen, simulateBlocked, simulateDeadline, simulateUnsure, getState } from '../store.js'
+import { HardHat, Building2, Smartphone, ChevronDown, PanelRightClose, PanelRightOpen, CloudSnow, RotateCcw, PlayCircle, Truck, X, ArrowRight, Sparkles, Check, ChevronLeft, Search, Bell, Inbox, List, HeartPulse, Maximize2, Settings as SettingsIcon, FlaskConical, LogOut, CircleHelp, Undo2, ShieldAlert, Clock3, CornerDownLeft, Map as MapIcon, Database, History, SlidersHorizontal, Users, Snowflake, Plug, Info, Lock } from 'lucide-react'
+import { useStore, dismissToast, undo, undoImpact, reset, triggerStorm, breakPlows, setGuided, isOpen, simulateBlocked, simulateDeadline, simulateUnsure, getState, COMMANDS, matchCommand, planCommand, runCommand, requestChange } from '../store.js'
+import { TaskStream, useAgentTicker } from './AgentWork.jsx'
 import { navigate, Link, usePath } from '../router.jsx'
 import { AgentMark, FeedIcon, CatIcon, Modal, ModalHead } from './ui.jsx'
 import { time, day } from '../format.js'
@@ -11,30 +12,10 @@ import { Sun, Moon } from 'lucide-react'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { useSession, useMe, useScope, setScope, signInAs, PEOPLE, ROLE_NAME, ROLE_HELP, DEPT_NAME, can, why, openDrawer, setPalette, useInbox, inboxItems, getSession } from '../session.js'
 import Drawer, { itemText } from './Drawer.jsx'
+import PccLogo from './Logo.jsx'
 
-// The mark: three arcs, one per app (resident blue, AI prism, crew amber), closing a
-// loop around a place. One city problem, three apps, one loop.
-export function Logo({ size = 30 }) {
-  return (
-    <svg className="logo" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="pccBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2B2E37" /><stop offset="1" stopColor="#0B0C10" /></linearGradient>
-        <linearGradient id="pccHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /></linearGradient>
-        <linearGradient id="pccAi" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#B79CFF" /><stop offset="1" stopColor="#FF9DCB" /></linearGradient>
-      </defs>
-      <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#pccBg)" />
-      <rect x="1.5" y="1.5" width="61" height="61" rx="17.5" fill="none" stroke="url(#pccHi)" strokeWidth="1.5" />
-      <g fill="none" strokeWidth="4.6" strokeLinecap="round" className="logo-arcs">
-        <path d="M36.60 13.56 A19 19 0 0 1 50.26 37.24" stroke="#8EC5FF" />
-        <path d="M45.67 45.20 A19 19 0 0 1 18.33 45.20" stroke="url(#pccAi)" />
-        <path d="M13.74 37.24 A19 19 0 0 1 27.40 13.56" stroke="#FFCF8A" />
-      </g>
-      <path d="M32 21.6c-4.9 0-8.4 3.5-8.4 8.2 0 5.9 8.4 13.3 8.4 13.3s8.4-7.4 8.4-13.3c0-4.7-3.5-8.2-8.4-8.2z" fill="#fff" />
-      <circle cx="32" cy="29.8" r="2.9" fill="#15171C" />
-    </svg>
-  )
-}
-
+// The team mark (B1–B5): three blocks with P · C · C and a pin each. No "PCC" text beside it.
+export function Logo({ size = 30, mark }) { return <PccLogo height={size} mark={mark} /> }
 
 // Any request id in the current path, so switching apps keeps you on the same case.
 const reqInPath = p => (p.match(/REQ-\d+/) || [])[0]
@@ -85,14 +66,12 @@ function usePop() {
 }
 
 // A button that is still shown without permission, greyed out, with the reason on hover.
+// Without permission it is not a dead button: a quiet "view only" label that can ask someone (X9).
 export function Act({ need, className = 'btn', children, onClick, title, ...rest }) {
   const m = useMe()
   const ok = !need || can(need, m)
-  return (
-    <span className={`act ${ok ? '' : 'locked'}`} data-tip={ok ? undefined : why(need, m)}>
-      <button className={className} disabled={!ok || rest.disabled} onClick={onClick} title={ok ? title : undefined} {...rest}>{!ok && <Lock size={12} />}{children}</button>
-    </span>
-  )
+  if (!ok) return <span className="act ro" data-tip={`${why(need, m)} Click to ask.`}><button className="ro-chip" onClick={() => requestChange(`${String(children?.[1] ?? children ?? 'make a change').toString().toLowerCase()}`, m.name, m.role === 'viewer' ? 'a handler' : 'an admin')}><Lock size={12} />{m.role === 'viewer' ? 'View only' : 'Admin only'}</button></span>
+  return <span className="act"><button className={className} disabled={rest.disabled} onClick={onClick} title={title} {...rest}>{children}</button></span>
 }
 
 // ---------------- staff top bar ----------------
@@ -197,6 +176,8 @@ export function DemoMenu() {
           ))}
           <div className="pm-h"><b>Open the phone apps</b></div>
           <div className="dm-qr"><PhoneQR path="/resident" label="Resident app" compact /><PhoneQR path="/crew" label="Crew app" compact /></div>
+          <div className="pm-h"><b>Presenting</b></div>
+          <div className="dm-zoom"><span className="mi-t"><b>Presentation zoom</b><small>Text and buttons at 120% for projectors and recording</small></span><ZoomToggle /></div>
           <button className="mi" onClick={go(() => { reset(); setGuided(null) }, '/ops')}><RotateCcw size={16} /><span className="mi-t"><b>Reset demo data</b><small>Back to Monday 9:12 AM</small></span></button>
         </div>
       )}
@@ -209,8 +190,8 @@ export function TopBar({ role }) {
   const staff = role === 'staff'
   return (
     <header className="topbar">
-      <Link to={staff ? '/ops' : '/'} className="brand"><Logo /><span>PCC<small>Pittsburgh, PA</small></span></Link>
-      {staff && <button className="searchbtn" onClick={() => setPalette(true)}><Search size={15} /><span>Search address, ID, street</span><kbd>⌘K</kbd></button>}
+      <Link to={staff ? '/ops' : '/'} className="brand" aria-label="PCC home"><Logo size={28} /><span className="brand-city">Pittsburgh</span></Link>
+      {staff && <button className="searchbtn ask" onClick={() => setPalette(true)}><AgentMark size="sm" /><span>Search, or ask the AI to do something…</span><kbd>⌘K</kbd></button>}
       <div className="spacer" />
       <PortalSwitch role={role} />
       <div className="spacer" />
@@ -230,7 +211,7 @@ export const NAV = [
   { to: '/ops/requests', label: 'Requests', icon: List },
   { to: '/ops/crews', label: 'Crews', icon: HardHat },
   { to: '/ops/insights', label: 'Insights', icon: HeartPulse },
-  { to: '/ops/agent', label: 'AI & data', icon: Sparkles },
+  { to: '/ops/agent', label: 'AI oversight', icon: Sparkles },
   { to: '/ops/settings', label: 'Settings', icon: SettingsIcon },
 ]
 function SideNav() {
@@ -274,25 +255,30 @@ const PAGES = [
   ['Inbox', '/ops', Inbox], ['Requests · list', '/ops/requests', List], ['Requests · map', '/ops/requests?view=map', MapIcon], ['Requests · board', '/ops/requests?view=board', List],
   ['Crews · today\'s dispatch', '/ops/crews', HardHat], ['Crews · fleet', '/ops/crews/fleet', Truck], ['Crews · snow', '/ops/crews/snow', Snowflake],
   ['Insights · overview', '/ops/insights', HeartPulse], ['Insights · equity', '/ops/insights/equity', HeartPulse], ['Insights · repeat problems', '/ops/insights/repeat', HeartPulse],
-  ['AI & data · activity log', '/ops/agent', History], ['AI & data · data sources', '/ops/agent/data', Database], ['AI & data · rules', '/ops/agent/rules', SlidersHorizontal],
+  ['AI oversight · activity log', '/ops/agent', History], ['AI oversight · data sources', '/ops/agent/data', Database], ['AI oversight · rules', '/ops/agent/rules', SlidersHorizontal],
   ['Settings · people', '/ops/settings', Users], ['Settings · integrations', '/ops/settings/integrations', Plug], ['Settings · notifications', '/ops/settings/notifications', Bell],
 ]
 function Palette() {
   const open = useSession(x => x.palette)
+  const initial = useSession(x => x.paletteText)
   const s = useStore()
   const [q, setQ] = useState('')
   const [ix, setIx] = useState(0)
+  const [plan, setPlan] = useState(null)
   useEffect(() => {
     const k = e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(!getSession().palette) } }
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [])
-  useEffect(() => { if (open) { setQ(''); setIx(0) } }, [open])
+  useEffect(() => { if (open) { setQ(initial || ''); setIx(0); const c = initial && matchCommand(initial); setPlan(c ? { k: c.k, said: initial, phase: 'plan' } : null) } }, [open])
   if (!open) return null
+  if (plan) return <div className="scrim top" onMouseDown={e => e.target === e.currentTarget && plan.phase !== 'run' && setPalette(false)}><div className="palette aiplan" role="dialog" aria-label="Ask the AI"><PlanView plan={plan} setPlan={setPlan} /></div></div>
   const t = q.trim().toLowerCase()
-  const reqs = t ? s.requests.filter(r => r.status !== 'merged' && (r.id + ' ' + r.address + ' ' + CATEGORIES[r.category].label + ' ' + districtName(r.district)).toLowerCase().includes(t)).slice(0, 7) : s.requests.filter(r => ['REQ-2041', 'REQ-2056', 'REQ-2050', 'REQ-1877'].includes(r.id))
-  const pages = PAGES.filter(([l]) => !t || l.toLowerCase().includes(t)).slice(0, t ? 5 : 4)
-  const rows = [...reqs.map(r => ({ k: r.id, r })), ...pages.map(([l, to, I]) => ({ k: to, l, to, I }))]
-  const pick = row => { setPalette(false); if (row.r) openDrawer(row.r.id); else navigate(row.to) }
+  const cmd = matchCommand(q)
+  const reqs = t ? s.requests.filter(r => r.status !== 'merged' && (r.id + ' ' + r.address + ' ' + CATEGORIES[r.category].label + ' ' + districtName(r.district)).toLowerCase().includes(t)).slice(0, 6) : s.requests.filter(r => ['REQ-2041', 'REQ-2056', 'REQ-2050'].includes(r.id))
+  const pages = PAGES.filter(([l]) => !t || l.toLowerCase().includes(t)).slice(0, t ? 4 : 3)
+  const asks = t ? (cmd ? [cmd] : []) : COMMANDS
+  const rows = [...asks.map(c => ({ k: 'ai-' + c.k, c })), ...reqs.map(r => ({ k: r.id, r })), ...pages.map(([l, to, I]) => ({ k: to, l, to, I }))]
+  const pick = row => { if (row.c) { setPlan({ k: row.c.k, said: t ? q : row.c.text, phase: 'plan' }); return } setPalette(false); if (row.r) openDrawer(row.r.id); else navigate(row.to) }
   const key = e => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIx(i => Math.min(rows.length - 1, i + 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setIx(i => Math.max(0, i - 1)) }
@@ -301,18 +287,75 @@ function Palette() {
   }
   return (
     <div className="scrim top" onMouseDown={e => e.target === e.currentTarget && setPalette(false)}>
-      <div className="palette" role="dialog" aria-label="Search">
-        <div className="pl-in"><Search size={18} /><input autoFocus value={q} onChange={e => { setQ(e.target.value); setIx(0) }} onKeyDown={key} placeholder="Search an address, request ID, street or page" /><kbd>Esc</kbd></div>
+      <div className="palette" role="dialog" aria-label="Search or ask the AI">
+        <div className="pl-in"><AgentMark size="sm" busy={!!cmd} /><input autoFocus value={q} onChange={e => { setQ(e.target.value); setIx(0) }} onKeyDown={key} placeholder="Search, or tell the AI what to do" /><kbd>Esc</kbd></div>
         <div className="pl-list">
-          {reqs.length > 0 && <div className="pl-h">{t ? 'Requests' : 'Recent requests'}</div>}
-          {rows.map((row, i) => (
-            <button key={row.k} className={`pl-it ${i === ix ? 'on' : ''}`} onMouseEnter={() => setIx(i)} onClick={() => pick(row)}>
-              {row.r ? <><CatIcon c={row.r.category} size={30} /><span className="pl-t"><b>{CATEGORIES[row.r.category].label} · {row.r.address}</b><small>{row.r.id} · {districtName(row.r.district)}</small></span></> : <><span className="caticon" style={{ width: 30, height: 30 }}><row.I size={15} /></span><span className="pl-t"><b>{row.l}</b></span></>}
-              {i === ix && <CornerDownLeft size={14} className="dim" />}
-            </button>
-          )).flatMap((el, i) => i === reqs.length && pages.length ? [<div key="ph" className="pl-h">Pages</div>, el] : [el])}
-          {!rows.length && <div className="empty small">No match for “{q}”. Try a street name or a request ID like REQ-2041.</div>}
+          {rows.map((row, i) => {
+            const head = i === 0 && asks.length ? <div key="h-ai" className="pl-h">{t ? 'Ask the AI to do it' : 'Ask the AI to do something'}</div>
+              : i === asks.length && reqs.length ? <div key="h-r" className="pl-h">{t ? 'Requests' : 'Recent requests'}</div>
+              : i === asks.length + reqs.length && pages.length ? <div key="h-p" className="pl-h">Pages</div> : null
+            const el = (
+              <button key={row.k} className={`pl-it ${i === ix ? 'on' : ''} ${row.c ? 'ask' : ''}`} onMouseEnter={() => setIx(i)} onClick={() => pick(row)}>
+                {row.c ? <><span className="pl-ai"><AgentMark size="sm" /></span><span className="pl-t"><b>{t && cmd ? `“${q.trim()}”` : row.c.text}</b><small>{t && cmd ? `Plan: ${row.c.text.toLowerCase()}` : 'The AI shows its plan first. Nothing happens until you confirm.'}</small></span></>
+                  : row.r ? <><CatIcon c={row.r.category} size={30} /><span className="pl-t"><b>{CATEGORIES[row.r.category].label} · {row.r.address}</b><small>{row.r.id} · {districtName(row.r.district)}</small></span></>
+                  : <><span className="caticon" style={{ width: 30, height: 30 }}><row.I size={15} /></span><span className="pl-t"><b>{row.l}</b></span></>}
+                {i === ix && <CornerDownLeft size={14} className="dim" />}
+              </button>
+            )
+            return head ? [head, el] : el
+          })}
+          {!rows.length && <div className="empty small">No match for “{q}”. Try a street, a request ID like REQ-2041, or one of the AI tasks: update residents on a street, balance crews, summarize a neighborhood.</div>}
         </div>
+        <div className="pl-foot"><AgentMark size="sm" />The AI does tasks, it does not chat. It always shows the plan and the people it will affect before anything changes.</div>
+      </div>
+    </div>
+  )
+}
+
+// A5: the AI's plan for a command, confirmed by a person, then run step by step.
+function PlanView({ plan, setPlan }) {
+  const m = useMe()
+  const s = useStore()
+  const [p] = useState(() => planCommand(plan.k, getState()))
+  const [done, setDone] = useState(-1)
+  const [res, setRes] = useState(null)
+  const need = p.readOnly ? null : 'assign'
+  const ok = !need || can(need, m)
+  const go = () => {
+    setPlan({ ...plan, phase: 'run' })
+    p.steps.forEach((_, i) => setTimeout(() => setDone(i), 520 * (i + 1)))
+    setTimeout(() => { const r = runCommand(plan.k, m.name); setRes(r); setPlan({ ...plan, phase: 'done' }) }, 520 * p.steps.length + 300)
+  }
+  const ent = res?.auditId && s.audit.find(a => a.id === res.auditId)
+  const undoable = ent && !ent.undone && Array.isArray(ent.before) && ent.before.length
+  return (
+    <div className="pv">
+      <div className="pv-said"><span className="avatar me">{m.first[0]}{m.name.split(' ')[1][0]}</span><span>“{plan.said}”</span></div>
+      <div className="pv-h"><AgentMark busy={plan.phase === 'run'} /><div><b>{plan.phase === 'done' ? 'Done' : plan.phase === 'run' ? 'Working on it…' : 'Here is my plan'}</b><small>{p.title}</small></div></div>
+      <div className="pv-facts">
+        <span><b>{p.touches}</b>affected</span>
+        <span><b>{p.notifies || 'Nobody'}</b>{p.notifies ? 'residents will get a message' : 'gets a message'}</span>
+        <span><b>{p.readOnly ? 'Read only' : p.undo ? 'Yes' : 'No'}</b>{p.readOnly ? 'nothing changes' : p.undo ? 'can be undone' : 'messages cannot be unsent'}</span>
+      </div>
+      <ol className="pv-steps">
+        {p.steps.map((st, i) => <li key={i} className={i <= done ? 'done' : plan.phase === 'run' && i === done + 1 ? 'cur' : ''}><span>{i <= done ? <Check size={11} strokeWidth={3.2} /> : i + 1}</span>{st}</li>)}
+      </ol>
+      {res?.summary && <div className="pv-sum">{res.summary.map((l, i) => <p key={i}>{l}</p>)}</div>}
+      {res && !res.summary && <div className="pv-res"><Check size={15} />{res.text}</div>}
+      <div className="pv-go">
+        {plan.phase === 'plan' && <>
+          <button className="btn ghost" onClick={() => setPlan(null)}>Back</button>
+          <span className="spacer" />
+          <span className="tiny muted">{ok ? 'Logged with your name.' : why(need, m)}</span>
+          <button className="btn" onClick={() => setPalette(false)}>Cancel</button>
+          <span className={`act ${ok ? '' : 'locked'}`} data-tip={ok ? undefined : why(need, m)}><button className="btn primary ai" disabled={!ok} onClick={go}>{!ok && <Lock size={12} />}{p.readOnly ? 'Write it' : 'Run it'}</button></span>
+        </>}
+        {plan.phase === 'done' && <>
+          <Link to="/ops/agent" className="btn ghost" onClick={() => setPalette(false)}>See it in the log</Link>
+          <span className="spacer" />
+          {undoable && <button className="btn" onClick={() => { undo(ent.id, m.name); setPalette(false) }}><Undo2 size={14} />Undo</button>}
+          <button className="btn primary" onClick={() => setPalette(false)}>Close</button>
+        </>}
       </div>
     </div>
   )
@@ -404,13 +447,15 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
   const [tab, setTab] = useState('all')
   const [whyId, setWhy] = useState(null)
   const [confirm, setConfirm] = useState(null)
+  const [ask, setAsk] = useState('')
   const seen = useRef(new Set(feed.map(f => f.id)))
   useEffect(() => { const t = setTimeout(() => feed.forEach(f => seen.current.add(f.id)), 2300); return () => clearTimeout(t) }, [feed])
+  const busy = !!running || (s.tasks || []).some(t => !t.done)
   if (!open) return (
     <aside className="agentpanel closed">
-      <button className="iconbtn" onClick={() => setOpen(true)} aria-label="Open AI activity"><PanelRightOpen size={17} /></button>
-      <button className="aprail" onClick={() => setOpen(true)} title="AI activity"><AgentMark busy={!!running} />{items.length > 0 && <i>{items.length}</i>}</button>
-      <span className="aprail-l">AI activity</span>
+      <button className="iconbtn" onClick={() => setOpen(true)} aria-label="Open the AI assistant"><PanelRightOpen size={17} /></button>
+      <button className="aprail" onClick={() => setOpen(true)} title="AI assistant"><AgentMark busy={busy} />{items.length > 0 && <i>{items.length}</i>}</button>
+      <span className="aprail-l">AI assistant</span>
     </aside>
   )
   const list = feed.filter(f => tab === 'all' || (tab === 'comms' ? f.kind === 'notify' : f.kind !== 'notify' && f.kind !== 'sync'))
@@ -418,30 +463,30 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
     <aside className="agentpanel">
       <div className="ap-head">
         <div className="row" style={{ gap: 10 }}>
-          <AgentMark busy={!!running} />
-          <div style={{ flex: 1 }}><b style={{ fontSize: 14 }}>AI activity</b><div className="live"><i />{running ? 'Working on a new report' : `Watching ${openN} open requests`}</div></div>
+          <AgentMark busy={busy} />
+          <div style={{ flex: 1 }}><b style={{ fontSize: 14 }}>AI assistant</b><div className="live"><i />{busy ? 'Working' : 'Watching'} · {openN} open requests</div></div>
           <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Collapse"><PanelRightClose size={17} /></button>
         </div>
-        <div className="ap-stats">
-          <Link to="/ops/agent?f=merge"><b>{stats.merged}</b><span>merged</span></Link>
-          <Link to="/ops/agent?f=route"><b>{stats.routed}</b><span>routed</span></Link>
-          <Link to="/ops/agent?f=notify"><b>{stats.notified}</b><span>residents told</span></Link>
-        </div>
       </div>
-      {running && (
-        <div className={`run ${running.finished ? 'done' : ''}`}>
-          <h4><Sparkles size={14} />{running.finished ? 'Done: new report handled' : 'Handling a new report…'}</h4>
-          {running.steps.map((st, i) => {
-            const cur = !st.done && (i === 0 || running.steps[i - 1].done)
-            return (
-              <div key={i} className={`step ${st.done ? 'done' : cur ? 'cur' : 'wait'}`}>
-                <span className="b">{st.done && <Check size={11} strokeWidth={3} />}</span>
-                <div><div style={{ fontWeight: 600 }}>{st.label} {st.tool && st.done && <span className="toolchip">{st.tool}</span>}</div>{st.done && <div className="d">{st.detail}</div>}</div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      <div className="ap-sec"><span>Working on</span><small>live</small></div>
+      <div className="ap-now">
+        {running && (
+          <div className={`run ${running.finished ? 'done' : ''}`}>
+            <h4><AgentMark size="sm" busy={!running.finished} />{running.finished ? 'Done: new report handled' : 'Handling a new report…'}</h4>
+            {running.steps.map((st, i) => {
+              const cur = !st.done && (i === 0 || running.steps[i - 1].done)
+              return (
+                <div key={i} className={`step ${st.done ? 'done' : cur ? 'cur' : 'wait'}`}>
+                  <span className="b">{st.done && <Check size={11} strokeWidth={3} />}</span>
+                  <div><div style={{ fontWeight: 600 }}>{st.label} {st.tool && st.done && <span className="toolchip">{st.tool}</span>}</div>{st.done && <div className="d">{st.detail}</div>}</div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+        <TaskStream max={3} empty={!running} />
+      </div>
+      <div className="ap-sec"><span>Done</span><small>{stats.merged} merged · {stats.routed} routed · {stats.notified} told, since 6 AM</small></div>
       <div className="seg sm ap-seg">
         {[['all', 'Everything'], ['decisions', 'Actions'], ['comms', 'Messages']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
@@ -454,6 +499,7 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
               <span className={`ic ${['nudge', 'escalate', 'proposal', 'reopen'].includes(f.kind) ? 'warn' : ''}`}><FeedIcon kind={f.kind} /></span>
               <div>
                 <div className="t">{f.text}</div>
+                {f.asked && <div className="fe-asked">Asked by {f.asked}</div>}
                 {whyId === f.id && <div className="why">{f.why}</div>}
                 <div className="meta">
                   <span>{time(f.at)}</span>
@@ -468,6 +514,11 @@ export function AgentPanel({ open = true, setOpen = () => {} }) {
           )
         })}
       </div>
+      <form className="ap-ask" onSubmit={e => { e.preventDefault(); setPalette(true, ask); setAsk('') }}>
+        <AgentMark size="sm" />
+        <input value={ask} onChange={e => setAsk(e.target.value)} onFocus={() => { if (!ask) setPalette(true, '') }} placeholder="Ask the AI to do something…" aria-label="Ask the AI to do something" />
+        <kbd>⌘K</kbd>
+      </form>
       {confirm && <UndoConfirm entry={confirm} onClose={() => setConfirm(null)} />}
     </aside>
   )
@@ -492,6 +543,14 @@ export function Toasts() {
   return <div className="toasts" aria-live="polite">{toasts.slice(-3).map(t => <ToastItem key={t.id} t={t} />)}</div>
 }
 
+// ---------------- L4: bigger text and buttons for projectors and screen recording ----------------
+export function setZoom(on) { document.documentElement.classList.toggle('zoom', on); try { localStorage.setItem('pcc-zoom', on ? '1' : '0') } catch {} }
+try { if (localStorage.getItem('pcc-zoom') === '1') document.documentElement.classList.add('zoom') } catch {}
+function ZoomToggle({ label }) {
+  const [on, setOn] = useState(() => document.documentElement.classList.contains('zoom'))
+  return <button className={`btn sm zoomt ${on ? 'on' : ''}`} onClick={() => { setZoom(!on); setOn(!on) }} title="Make everything 120% for projectors and recording" aria-pressed={on}><Maximize2 size={13} />{label || (on ? '120%' : '100%')}</button>
+}
+
 // ---------------- guided demo ----------------
 export function Guided() {
   const g = useStore(s => s.guided)
@@ -510,12 +569,12 @@ export function Guided() {
     return () => { clearInterval(iv); el?.classList.remove('guide-target') }
   }, [g])
   if (!st) return null
-  const go = i => { setGuided(i); if (GUIDE[i].before) GUIDE[i].before(); navigate(GUIDE[i].path) }
+  const go = i => { setPalette(false); setGuided(i); if (GUIDE[i].before) GUIDE[i].before(); navigate(GUIDE[i].path) }
   const run = async () => { setBusy(true); try { await st.action() } finally { setBusy(false); setDone(d => ({ ...d, [g]: true })) } }
-  const W = { res: [Smartphone, 'Resident app'], staff: [Building2, 'Staff console'], crew: [HardHat, 'Crew app'], ai: [Sparkles, 'AI'] }[st.app]
+  const W = { res: [Smartphone, 'Resident app'], staff: [Building2, 'Staff console'], crew: [HardHat, 'Crew app'], ai: [Sparkles, 'AI assistant'] }[st.app]
   const WI = W[0]
   return (
-    <div className={`guided ${drawer ? 'beside' : ''}`} role="dialog" aria-label="Guided demo" key={g}>
+    <div className={`guided ${drawer ? 'beside' : ''} g-${st.app}`} role="dialog" aria-label="Guided demo" key={g}>
       <span className="n">{g + 1}</span>
       <div>
         <span className={`gwho ${st.app}`}><WI size={11} />{W[1]} · {st.who}</span>
@@ -526,6 +585,7 @@ export function Guided() {
       <div className="row">
         {st.action && <button className="btn sm" disabled={busy || done[g]} onClick={run} title="Do this step for me">{busy ? 'Working…' : done[g] ? <><Check size={13} />Done</> : st.actionLabel}</button>}
         {g > 0 && <button className="btn sm" onClick={() => go(g - 1)} aria-label="Previous step"><ChevronLeft size={14} /></button>}
+        <ZoomToggle />
         {g < GUIDE.length - 1 ? <button className="btn sm primary go" onClick={() => go(g + 1)}>Next<ArrowRight size={14} /></button> : <button className="btn sm primary" onClick={() => setGuided(null)}>Finish</button>}
         <button className="iconbtn" onClick={() => setGuided(null)} aria-label="Exit guided demo"><X size={16} /></button>
       </div>
@@ -535,6 +595,7 @@ export function Guided() {
 
 // ---------------- the staff console frame ----------------
 export default function Shell({ children, loop = false }) {
+  useAgentTicker()
   const [open, setOpen] = useState(() => { if (innerWidth <= 1280) return false; try { const v = localStorage.getItem('pcc-ap'); return v ? v !== '0' : innerWidth >= 1560 } catch { return true } })
   const set = v => { setOpen(v); try { if (innerWidth > 1280) localStorage.setItem('pcc-ap', v ? '1' : '0') } catch {} }
   return (
@@ -588,7 +649,7 @@ export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) 
   useNextHighlight()
   const [note, setNote] = useState(() => /[?&]phone\b/.test(location.search) && !sessionStorage.getItem('pcc-phone-note'))
   return (
-    <div className={`app noagent phoneonly ${mobile ? 'phonemode' : ''}`} style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
+    <div className={`app noagent phoneonly ${role === 'crew' ? 'app-crew' : 'app-res'} ${mobile ? 'phonemode' : ''}`} style={{ gridTemplateColumns: '1fr', overflow: 'auto' }}>
       <TopBar role={role} />
       <LoopBar app={role === 'crew' ? 'crew' : 'res'} />
       <div className="resbg">
@@ -596,7 +657,7 @@ export function PhoneLayout({ role, left, right, tabbar, children, screenKey }) 
           <aside className="resside">{left}<PhoneQR path={role === 'crew' ? '/crew' : '/resident'} label={role === 'crew' ? 'Open the crew app on your phone' : 'Open the resident app on your phone'} /></aside>
           <div className="phone-fit" style={{ '--s': sc }}><div className="phone">
             <div className="notch" />
-            <div className="screen">
+            <div className={`screen ${role === 'crew' ? 'crew' : 'res'}`}>
               <div className="sbar"><span>9:41</span><span><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor" /><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor" /><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor" /><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor" /></svg><svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" rx="3" fill="none" stroke="currentColor" opacity=".4" /><rect x="2" y="2" width="15" height="7" rx="1.6" fill="currentColor" /><rect x="21.5" y="3.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".4" /></svg></span></div>
               {mobile && note && <div className="phonenote"><Info size={14} /><span>Demo data lives on this phone. What you do here won't show on another device.</span><button onClick={() => { setNote(false); try { sessionStorage.setItem('pcc-phone-note', '1') } catch {} }} aria-label="Dismiss"><X size={14} /></button></div>}
               <div className="scroll" key={screenKey}>{children}</div>

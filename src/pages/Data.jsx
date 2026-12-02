@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Lock, Smartphone, Phone, Globe, Mail, MessagesSquare, Database, ScanText, Radio, ShieldCheck, Check, X, TriangleAlert, Sparkles, MapPin, Layers, Split, Clock3, EyeOff, Play, RotateCcw, ArrowRight, Filter } from 'lucide-react'
 import { setDataRule, DATA_DEFAULTS } from '../store.js'
+import { requestChange } from '../store.js'
 import { AgentMark } from '../components/ui.jsx'
 import { Link } from '../router.jsx'
 import { useMe, can, why } from '../session.js'
@@ -82,7 +83,7 @@ export default function DataPage({ s, head }) {
   return (
     <div className="page wide">
       {head}
-      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} />{why('data', m)} You can read every source and rule here.</div>}
+      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} /><span style={{ flex: 1 }}>You can read every source and rule here. Only admins change them.</span><button className="btn sm" onClick={() => requestChange('change a data rule', m.name, 'an admin')}>Request a change</button></div>}
       <div className="funnel card">
         {[['1,284', 'records in', 'this week, all sources', Filter], ['296', 'duplicates merged', 'same place, same problem', Layers], ['41', 'held for staff', 'agent was unsure', TriangleAlert], ['35', 'set aside', 'spam, jokes, not a city service', X], ['912', 'became requests', 'with a place, a type and an owner', Check]].map(([n, l, sub, I], i) => (
           <div key={l} className={`fn ${i === 4 ? 'last' : ''}`}><I size={16} /><b>{n}</b><span>{l}</span><small>{sub}</small></div>
@@ -100,9 +101,9 @@ export default function DataPage({ s, head }) {
             <div className="qbar"><i style={{ width: `${x.q}%`, background: x.q > 80 ? 'var(--green)' : x.q > 60 ? 'var(--amber)' : 'var(--red)' }} /></div>
             <div className="row tiny" style={{ justifyContent: 'space-between', marginTop: 6 }}><span className="muted">Clean on arrival</span><b>{x.q}%</b></div>
             <div className="srcissue"><TriangleAlert size={12} />{x.issue}</div>
-            <div className="seg sm" style={{ marginTop: 10 }}>
-              {TRUST.map(([v, l]) => <button key={v} className={rules.trust[x.k] === v ? 'on' : ''} disabled={!ed} onClick={() => set(`trust.${x.k}`, v)}>{l}</button>)}
-            </div>
+            {ed ? <div className="seg sm trustseg" style={{ marginTop: 10 }}>
+              {TRUST.map(([v, l]) => <button key={v} className={rules.trust[x.k] === v ? 'on' : ''} onClick={() => set(`trust.${x.k}`, v)}>{l}</button>)}
+            </div> : <div className="trust-ro"><span>Trust</span><b>{TRUST.find(t => t[0] === rules.trust[x.k])?.[1]}</b></div>}
           </div>
         ))}
       </div>
@@ -138,15 +139,15 @@ export default function DataPage({ s, head }) {
             <p className="tiny muted" style={{ margin: '4px 0 14px' }}>You set these. The agent follows them. Every change is logged.</p>
             <div className="rule">
               <div><b>Duplicate radius</b><small>Reports this close, same type, are merged</small></div>
-              <div className="seg sm">{[30, 60, 90].map(v => <button key={v} className={rules.matchRadius === v ? 'on' : ''} disabled={!ed} onClick={() => set('matchRadius', v)}>{v} m</button>)}</div>
+              {ed ? <div className="seg sm">{[30, 60, 90].map(v => <button key={v} className={rules.matchRadius === v ? 'on' : ''} onClick={() => set('matchRadius', v)}>{v} m</button>)}</div> : <b className="rule-ro">{rules.matchRadius} m</b>}
             </div>
             <div className="rule">
               <div><b>Stale record cutoff</b><small>Old work orders past this are not trusted</small></div>
-              <div className="seg sm">{[90, 180, 365].map(v => <button key={v} className={rules.staleDays === v ? 'on' : ''} disabled={!ed} onClick={() => set('staleDays', v)}>{v} d</button>)}</div>
+              {ed ? <div className="seg sm">{[90, 180, 365].map(v => <button key={v} className={rules.staleDays === v ? 'on' : ''} onClick={() => set('staleDays', v)}>{v} d</button>)}</div> : <b className="rule-ro">{rules.staleDays} days</b>}
             </div>
             <div className="rule">
               <div><b>Hide personal details</b><small>Names, phones and photos of people stay private</small></div>
-              <button className={`toggle ${rules.redact ? 'on' : ''}`} disabled={!ed} onClick={() => set('redact', !rules.redact)} aria-pressed={rules.redact}><i /></button>
+              {ed ? <button className={`toggle ${rules.redact ? 'on' : ''}`} onClick={() => set('redact', !rules.redact)} aria-pressed={rules.redact}><i /></button> : <b className="rule-ro">{rules.redact ? 'On' : 'Off'}</b>}
             </div>
             <div className="rule">
               <div><b>Confidence bar</b><small>Below this, the agent asks a person</small></div>

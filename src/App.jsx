@@ -22,7 +22,13 @@ import Backdrop from './components/Backdrop.jsx'
 
 export default function App() {
   useEffect(() => {
-    const move = e => { const el = e.target.closest?.('.spot'); if (el) { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`) } }
+    // pointer-driven light: the spotlight edge on the card under the cursor (M1) and a slight
+    // parallax for every card's specular sheen (G3)
+    let gr = 0
+    const move = e => {
+      const el = e.target.closest?.('.spot, .card, .icard, .crewcard, .hpc, .lcard'); if (el) { const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`) }
+      cancelAnimationFrame(gr); gr = requestAnimationFrame(() => { const d = document.documentElement.style; d.setProperty('--gx', (e.clientX / innerWidth - .5).toFixed(3)); d.setProperty('--gy', (e.clientY / innerHeight - .5).toFixed(3)) })
+    }
     const down = e => {
       const b = e.target.closest?.('.btn, .lbtn'); if (!b) return
       const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height)

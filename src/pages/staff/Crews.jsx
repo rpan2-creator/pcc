@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { HardHat, Truck, Snowflake, MessageSquare, Route as RouteIcon, AlertTriangle, CloudSnow, ArrowRight, Send, Wrench, Sparkles } from 'lucide-react'
-import { useStore, isOpen, previewPlan, triggerStorm, sendDispatch } from '../../store.js'
+import { useMemo, useState } from 'react'
+import { HardHat, Truck, Snowflake, MessageSquare, Route as RouteIcon, AlertTriangle, CloudSnow, ArrowRight, Send, Wrench, Sparkles, Clock3, Scale, CloudRain, Fuel, CheckCircle2 } from 'lucide-react'
+import { useStore, isOpen, previewPlan, triggerStorm, sendDispatch, moveJob, runCommand, dispatchNote } from '../../store.js'
+import { dayPlan, crewPos, crewStatus, SHIFT, fmtClock, fmtHour } from '../../crews.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../../data/city.js'
 import { useSession, inScope, openDrawer, useMe, scopeOf } from '../../session.js'
 import { Photo, CatIcon, AgentMark, Modal, ModalHead, stateKey, SAY } from '../../components/ui.jsx'
@@ -20,68 +21,124 @@ export default function Crews({ sub }) {
   return <Dispatch s={s} />
 }
 
-// stops in driving order: on-site first, then nearest neighbour
-function routeOf(jobs) {
-  const first = jobs.filter(q => q.status === 'in_progress')
-  const pool = jobs.filter(q => q.status !== 'in_progress').sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
-  const out = [...first]
-  // with nobody on site yet, start at the most urgent stop (most reports and votes), then drive to the nearest
-  if (!out.length && pool.length) { pool.sort((a, b) => (b.reports.length * 3 + b.upvotes) - (a.reports.length * 3 + a.upvotes)); out.push(pool.shift()) }
-  let cur = out[out.length - 1]
-  while (pool.length) { pool.sort((a, b) => Math.hypot(a.x - cur.x, a.y - cur.y) - Math.hypot(b.x - cur.x, b.y - cur.y)); cur = pool.shift(); out.push(cur) }
-  return out
-}
-function crewState(c, s) {
-  const jobs = s.requests.filter(q => q.crew === c.id && ['scheduled', 'in_progress'].includes(q.status))
-  const route = routeOf(jobs)
-  const done = s.requests.filter(q => q.crew === c.id && ['resolved', 'closed'].includes(q.status) && q.resolvedAt && s.now - q.resolvedAt < D).length
-  const on = jobs.find(q => q.status === 'in_progress'), going = jobs.find(q => q.enRoute)
-  const blocked = jobs.filter(q => q.flags.includes('blocked'))
-  const status = on ? ['site', 'On site'] : going ? ['route', 'En route'] : route.length ? ['ready', `${route.length} booked`] : ['idle', 'Idle']
-  return { route, done, total: done + route.length, status, next: route.find(q => !q.flags.includes('blocked')), blocked }
-}
-
 function Dispatch({ s }) {
   const sess = useSession()
   const m = useMe()
   const crews = s.crews.filter(c => scopeOf(sess) === 'all' || m.dept === 'ops' || m.dept === 'council' || c.dept === m.dept)
-  const states = Object.fromEntries(crews.map(c => [c.id, crewState(c, s)]))
+  const plans = useMemo(() => Object.fromEntries(crews.map(c => [c.id, dayPlan(c, s)])), [s.requests, s.now, crews.length])
   const [sel, setSel] = useState(() => crews.find(c => c.id === 'C-PW2')?.id || crews[0]?.id)
   const [msg, setMsg] = useState(null)
-  const st = states[sel]
+  const plan = plans[sel]
   const booked = s.requests.filter(q => ['scheduled', 'in_progress'].includes(q.status) && q.crew && crews.some(c => c.id === q.crew))
-  const stops = st ? Object.fromEntries(st.route.map((q, i) => [q.id, i + 1])) : {}
-  const blockedN = crews.reduce((a, c) => a + states[c.id].blocked.length, 0)
+  const stops = plan ? Object.fromEntries(plan.route.map((q, i) => [q.id, i + 1])) : {}
+  const blockedN = booked.filter(q => q.flags.includes('blocked')).length
+  const paths = crews.map(c => { const p = crewPos(c, s, plans[c.id]); return { id: c.id, on: c.id === sel, pts: [p, ...plans[c.id].route] } })
+  const trucks = crews.map(c => ({ ...crewPos(c, s, plans[c.id]), id: c.id, name: c.name, on: c.id === sel, label: c.id === sel ? c.name : null }))
+  const selC = s.crews.find(c => c.id === sel)
   return (
     <div className="page wide">
-      <Head title="Crews" sub={`${crews.length} crews · ${booked.length} jobs booked${blockedN ? ` · ${blockedN} blocked` : ''}`} tabs={crewTabs(s)} />
-      <div className="grid dispgrid">
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div className="cardhead"><RouteIcon size={15} /><h3>{st ? `${s.crews.find(c => c.id === sel).name}: today's route` : 'Today\'s routes'}</h3><span className="sub">numbered in driving order · pick a crew to see its route</span></div>
-          <div style={{ padding: 8 }}>
-            <MapView requests={st && st.route.length ? st.route : booked} path={st?.route} stops={stops} forcePins={!!st?.route.length} now={s.now} height={470} legend={false} onSelect={id => openDrawer(id)} />
-          </div>
-        </div>
-        <div className="crewcards">
-          {crews.map(c => {
-            const x = states[c.id]
-            const pct = x.total ? x.done / x.total : 0
-            return (
-              <div key={c.id} className={`crewcard ${sel === c.id ? 'on' : ''}`} onClick={() => setSel(c.id)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && setSel(c.id)}>
-                <div className="cc-ring" style={{ '--p': pct }}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /><circle cx="18" cy="18" r="15" className="fg" style={{ strokeDasharray: `${pct * 94.2} 94.2` }} /></svg><b>{x.done}/{x.total}</b></div>
-                <div className="cc-t">
-                  <div className="row" style={{ gap: 8 }}><b>{c.name}</b><span className={`cst ${x.status[0]}`}><i />{x.status[1]}</span></div>
-                  <div className="tiny muted">{c.lead} · {DEPARTMENTS[c.dept].short}</div>
-                  <div className="cc-next">{x.next ? <><CatIcon c={x.next.category} size={20} /><span className="ell">Next: {x.next.address}</span></> : <span className="muted">No jobs left today</span>}</div>
-                  {x.blocked.map(q => <button key={q.id} className="cc-block" onClick={e => { e.stopPropagation(); openDrawer(q.id, { action: true }) }}><AlertTriangle size={12} />Blocked: {q.address}<ArrowRight size={12} /></button>)}
-                </div>
-                <div onClick={e => e.stopPropagation()}><Act need="message" className="btn sm ghost" onClick={() => setMsg(c)}><MessageSquare size={13} />Message</Act></div>
-              </div>
-            )
-          })}
+      <Head title="Crews" sub={`${crews.length} crews · ${booked.length} jobs booked${blockedN ? ` · ${blockedN} blocked` : ''} · shift ${fmtHour(SHIFT.start)}–${fmtHour(SHIFT.end)}`} tabs={crewTabs(s)} />
+      <div className="card disp-map">
+        <div className="cardhead"><RouteIcon size={15} /><h3>All crews right now</h3><span className="sub">{selC ? `${selC.name} highlighted: ${plan.route.length} stops, numbered in driving order` : ''}</span><span className="right tiny muted">Pick a crew below or on the map</span></div>
+        <div style={{ padding: 8 }}>
+          <MapView requests={plan && plan.route.length ? plan.route : booked} stops={stops} forcePins={!!plan?.route.length} paths={paths} crews={trucks} now={s.now} height={460} onSelect={id => openDrawer(id)} legendExtra={<span><i className="lv-block" />Blocked</span>} />
         </div>
       </div>
+      <div className="disp-low">
+        <div className="crewgrid">
+          {crews.map(c => <CrewCard key={c.id} c={c} s={s} plan={plans[c.id]} on={sel === c.id} onPick={() => setSel(c.id)} onMsg={() => setMsg(c)} />)}
+        </div>
+        <Suggestions s={s} plans={plans} crews={crews} />
+      </div>
+      <Timeline s={s} crews={crews} plans={plans} sel={sel} setSel={setSel} />
       {msg && <MessageCrew c={msg} onClose={() => setMsg(null)} />}
+    </div>
+  )
+}
+
+// X13: done out of today's total, what the crew is doing, and how fresh that is.
+function CrewCard({ c, s, plan, on, onPick, onMsg }) {
+  const st = crewStatus(c, s, plan)
+  const pct = st.total ? st.done / st.total : 0
+  const blocked = plan.route.filter(q => q.flags.includes('blocked'))
+  return (
+    <div className={`crewcard ${on ? 'on' : ''}`} onClick={onPick} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && onPick()}>
+      <div className="cc-top">
+        <div className="cc-ring" style={{ '--p': pct }}><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" /><circle cx="18" cy="18" r="15" className="fg" style={{ strokeDasharray: `${pct * 94.2} 94.2` }} /></svg></div>
+        <div className="cc-t">
+          <b>{c.name}</b>
+          <div className="tiny muted">{c.lead} · {DEPARTMENTS[c.dept].short}</div>
+        </div>
+        <div onClick={e => e.stopPropagation()}><Act need="message" className="iconbtn" onClick={onMsg} title="Message the crew"><MessageSquare size={15} /></Act></div>
+      </div>
+      <div className="cc-count"><span><b>{st.done}</b> done</span><span className="sep">/</span><span><b>{st.total}</b> today</span>{plan.later.length > 0 && <span className="muted">· {plan.later.length} later this week</span>}</div>
+      <div className={`cst2 ${st.key}`}><i />{st.label}<span className="ell">{st.where}</span><time>{st.updated}</time></div>
+      {plan.over > 0.25 && <div className="cc-over"><Clock3 size={12} />Runs to {fmtClock(plan.finish)}, {plan.over.toFixed(1)} h past the shift</div>}
+      {blocked.map(q => <button key={q.id} className="cc-block" onClick={e => { e.stopPropagation(); openDrawer(q.id, { action: true }) }}><AlertTriangle size={12} />Blocked: {q.address}<ArrowRight size={12} /></button>)}
+    </div>
+  )
+}
+
+// A7: the AI looks at the day and proposes changes; a person takes them or not.
+function Suggestions({ s, plans, crews }) {
+  const m = useMe()
+  const [gone, setGone] = useState([])
+  const list = []
+  crews.map(c => ({ c, p: plans[c.id] })).filter(x => x.p.suggest && x.p.over < 2).sort((a, b) => b.p.over - a.p.over).slice(0, 2).forEach(({ c, p }) => { list.push({ k: 'over-' + c.id, icon: Clock3, title: `${c.name} runs past the shift`, text: `Its route ends about ${fmtClock(p.finish)}. Move ${p.suggest.q.id} (${CATEGORIES[p.suggest.q.category].label.toLowerCase()}, low priority) to ${p.suggest.to.name}; that takes about ${p.suggest.saves} minutes off its day.`, act: 'Move it', run: () => moveJob(p.suggest.q.id, p.suggest.to.id, m.name, `AI suggestion: ${c.name} would run past the end of the shift.`) }) })
+  const pw = crews.filter(c => c.dept === 'publicworks').map(c => ({ c, n: plans[c.id].route.length })).sort((a, b) => b.n - a.n)
+  if (pw.length > 1 && pw[0].n - pw[pw.length - 1].n >= 3) list.push({ k: 'balance', icon: Scale, title: 'Uneven day for Public Works', text: `${pw[0].c.name} has ${pw[0].n} jobs, ${pw[pw.length - 1].c.name} only ${pw[pw.length - 1].n}. Moving 2 nearby jobs evens it out and saves about 40 minutes of driving.`, act: 'Balance', run: () => runCommand('balance', m.name) })
+  const blk = s.requests.find(q => q.flags.includes('blocked') && isOpen(q))
+  if (blk) list.push({ k: 'blk-' + blk.id, icon: AlertTriangle, title: `${blk.id} is blocked`, text: `${blk.blocked}. Book the other team and the crew on the same day so residents get one new date.`, act: 'Open', run: () => openDrawer(blk.id, { action: true }) })
+  list.push({ k: 'rain', icon: CloudRain, title: 'Rain after 3 PM', text: 'Hot asphalt does not set in the rain. Do the pothole jobs this morning and leave sidewalk and sign work for the afternoon.', act: 'Tell the crews', run: () => dispatchNote('Rain after 3 PM: do asphalt jobs this morning, sidewalks and signs after lunch.', m.name) })
+  const shown = list.filter(x => !gone.includes(x.k))
+  return (
+    <div className="card sugg">
+      <div className="cardhead"><AgentMark size="sm" busy={shown.length > 0} /><h3>AI suggestions for today</h3><span className="right tiny muted">{shown.length} open</span></div>
+      <div className="sugg-list">
+        {shown.map(x => (
+          <div key={x.k} className="sg">
+            <span className="sg-i"><x.icon size={15} /></span>
+            <div className="sg-t"><b>{x.title}</b><p>{x.text}</p>
+              <div className="row" style={{ gap: 8, marginTop: 10 }}>
+                <Act need="assign" className="btn sm primary ai" onClick={() => { x.run(); setGone(g => [...g, x.k]) }}>{x.act}</Act>
+                <button className="btn sm ghost" onClick={() => setGone(g => [...g, x.k])}>Ignore</button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {!shown.length && <div className="empty small">Nothing to change. The day fits.</div>}
+      </div>
+    </div>
+  )
+}
+
+// S11: every crew's day on one clock, 7 AM to 5 PM.
+function Timeline({ s, crews, plans, sel, setSel }) {
+  const span = (SHIFT.end - SHIFT.start) * H
+  const any = plans[crews[0]?.id]
+  if (!any) return null
+  const x = t => Math.max(0, Math.min(100, ((t - any.start) / span) * 100))
+  const rows = crews.filter(c => plans[c.id].blocks.length)
+  return (
+    <div className="card tline">
+      <div className="cardhead"><Clock3 size={15} /><h3>Today, hour by hour</h3><span className="sub">click a block to open the job</span>
+        <span className="right tl-key"><span><i className="done" />Done</span><span><i className="site" />On site</span><span><i className="todo" />Planned</span><span><i className="blocked" />Blocked</span></span></div>
+      <div className="tl-body">
+        <div className="tl-axis"><span className="tl-name" />{Array.from({ length: SHIFT.end - SHIFT.start + 1 }, (_, i) => <span key={i} style={{ left: `${(i / (SHIFT.end - SHIFT.start)) * 100}%` }}>{fmtHour(SHIFT.start + i)}</span>)}</div>
+        {rows.map(c => {
+          const p = plans[c.id]
+          return (
+            <div key={c.id} className={`tl-row ${sel === c.id ? 'on' : ''}`}>
+              <button className="tl-name" onClick={() => setSel(c.id)}><b>{c.name}</b><small>{p.today.length} jobs{p.over > 0.25 ? ` · +${p.over.toFixed(1)} h` : ''}</small></button>
+              <div className="tl-track">
+                {p.today.map(b => <button key={b.q.id} className={`tl-b ${b.kind}`} style={{ left: `${x(b.start)}%`, width: `${Math.max(0.8, x(b.end) - x(b.start))}%` }} title={`${b.q.id} · ${CATEGORIES[b.q.category].label} · ${b.q.address} · ${fmtClock(b.start)}–${fmtClock(b.end)}`} onClick={() => openDrawer(b.q.id)}><CatIcon c={b.q.category} size={16} /><span>{b.q.address}</span></button>)}
+                {p.over > 0.25 && <span className="tl-over" title={`Runs to ${fmtClock(p.finish)}`}>+{p.over.toFixed(1)} h</span>}
+              </div>
+            </div>
+          )
+        })}
+        <i className="tl-now" style={{ '--nx': x(s.now) / 100 }}><em>{fmtClock(s.now)}</em></i>
+      </div>
     </div>
   )
 }
@@ -103,6 +160,8 @@ function MessageCrew({ c, onClose }) {
 }
 
 const VEHICLE = { publicworks: 'Asphalt patch truck', transport: 'Bucket truck', water: 'Vactor truck', sanitation: 'Packer truck', parks: 'Chipper truck', code: 'Inspector car' }
+const TRUCKNO = id => 200 + ([...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 60)
+// S12: one card per crew and per plow, the same shape: what it is doing, what it did, the vehicle.
 function Fleet({ s }) {
   const sess = useSession(); const m = useMe()
   const crews = s.crews.filter(c => scopeOf(sess) === 'all' || ['ops', 'council'].includes(m.dept) || c.dept === m.dept)
@@ -112,23 +171,39 @@ function Fleet({ s }) {
       <Head title="Crews" sub={`${crews.filter(c => c.status === 'available').length} of ${crews.length} crews free now · ${working} of ${s.plows.length} plows working`} tabs={crewTabs(s)} />
       <div className="fleetgrid">
         {crews.map((c, i) => {
-          const job = s.requests.find(q => q.crew === c.id && q.status === 'in_progress') || s.requests.find(q => q.crew === c.id && q.status === 'scheduled')
+          const plan = dayPlan(c, s), st = crewStatus(c, s, plan)
+          const job = plan.route.find(q => q.status === 'in_progress') || plan.route[0]
+          const n = TRUCKNO(c.id), fuel = 40 + (n * 7) % 55
           return (
             <div key={c.id} className="card lift fcard">
-              <Photo src={i % 2 ? EXTRA.paving.src : EXTRA.crew.src} style={{ borderRadius: 0, aspectRatio: '16/7' }} />
-              <div style={{ padding: 14 }}>
-                <div className="row" style={{ gap: 8 }}><b>{c.name}</b><span className="spacer" /><span className={`pill ${c.status === 'available' ? 'ok' : 'warn'}`}><span className="dot" />{c.status === 'available' ? 'Free' : 'On a job'}</span></div>
-                <div className="tiny muted" style={{ marginTop: 3 }}>{c.lead} · {DEPARTMENTS[c.dept].short}</div>
-                <div className="row tiny dim" style={{ gap: 6, marginTop: 10 }}><Truck size={13} />{VEHICLE[c.dept]}</div>
-                <div className="small" style={{ marginTop: 8, minHeight: 20 }}>{job ? <button className="link" onClick={() => openDrawer(job.id)}>{CATEGORIES[job.category].label} · {job.address}</button> : <span className="muted">Ready for the next job</span>}</div>
+              <Photo src={i % 2 ? EXTRA.paving.src : EXTRA.crew.src} style={{ borderRadius: 0, aspectRatio: '16/6' }} />
+              <div className="fc-b">
+                <div className="row" style={{ gap: 8 }}><b>{c.name}</b><span className="spacer" /><span className={`cst2 sm ${st.key}`}><i />{st.label}</span></div>
+                <div className="tiny muted" style={{ marginTop: 3 }}>{c.lead} · {DEPARTMENTS[c.dept].short} · updated {st.updated}</div>
+                <div className="fc-now">{job ? <button className="link" onClick={() => openDrawer(job.id)}><CatIcon c={job.category} size={20} />{job.status === 'in_progress' ? 'On site: ' : 'Next: '}{job.address}</button> : <span className="muted">No jobs booked</span>}</div>
+                <div className="fc-facts"><span><CheckCircle2 size={13} /><b>{st.done}</b>/{st.total} today</span><span><Truck size={13} />{VEHICLE[c.dept]} {n}</span><span className={fuel < 50 ? 'warn' : ''}><Fuel size={13} />{fuel}%</span></div>
               </div>
             </div>
           )
         })}
       </div>
-      <div className="card" style={{ marginTop: 14 }}>
-        <div className="cardhead"><Snowflake size={15} /><h3>Snowplows</h3><span className="sub">{working} of {s.plows.length} working</span></div>
-        <div className="fleet">{s.plows.map(p => <div key={p.id} className={p.status === 'broken' ? 'down' : ''}><Truck size={16} /><b>{p.id}</b><span>{p.driver}</span><i>{p.status === 'broken' ? 'Hydraulic fault' : 'Ready'}</i></div>)}</div>
+      <div className="pagehead stack" style={{ marginTop: 22 }}><div className="ph-row"><div className="ph-t"><h1 style={{ fontSize: 18 }}>Snowplows</h1><p>{working} of {s.plows.length} working · each plow shows its driver and its next street when a snow emergency is on</p></div></div></div>
+      <div className="fleetgrid plows">
+        {s.plows.map((p, i) => {
+          const r = s.storm && s.storm.plan.routes.filter(x => x.plow === p.id && x.end > s.now).sort((a, b) => a.start - b.start)[0]
+          const down = p.status === 'broken'
+          return (
+            <div key={p.id} className={`card lift fcard ${down ? 'down' : ''}`}>
+              <Photo src={i % 2 ? EXTRA.plow2.src : EXTRA.plow.src} style={{ borderRadius: 0, aspectRatio: '16/6' }} />
+              <div className="fc-b">
+                <div className="row" style={{ gap: 8 }}><b>Plow {p.id}</b><span className="spacer" /><span className={`cst2 sm ${down ? 'off' : r ? 'route' : 'ready'}`}><i />{down ? 'In the shop' : r ? 'Plowing' : 'Ready'}</span></div>
+                <div className="tiny muted" style={{ marginTop: 3 }}>{p.driver} · Public Works</div>
+                <div className="fc-now">{down ? <span style={{ color: 'var(--red)' }}>Hydraulic fault reported</span> : r ? <span>{r.name} · until {time(r.end)}</span> : <span className="muted">Salt loaded, waiting for a storm</span>}</div>
+                <div className="fc-facts"><span><Snowflake size={13} />{s.storm ? `${s.storm.plan.routes.filter(x => x.plow === p.id).length} streets` : '0 streets'}</span><span><Truck size={13} />Plow truck {TRUCKNO(p.id)}</span></div>
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

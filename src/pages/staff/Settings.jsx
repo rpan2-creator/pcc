@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Users, Plug, Bell, Lock, Check, Info } from 'lucide-react'
 import { DEPARTMENTS } from '../../data/city.js'
 import { useMe, can, why, ROLE_NAME, ROLE_HELP, PEOPLE, DEPT_NAME } from '../../session.js'
+import { requestChange } from '../../store.js'
+import { Send } from 'lucide-react'
 import Systems from '../Systems.jsx'
 import Head from './Head.jsx'
 
@@ -29,7 +31,7 @@ function People() {
   return (
     <div className="page wide">
       <Head title="Settings" sub="Everyone signs in to the same console. Department sets what they see by default; role sets what they can change." tabs={TABS} />
-      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} />{why('people', m)}</div>}
+      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} /><span style={{ flex: 1 }}>You can see who has which role. Only admins change roles.</span><button className="btn sm" onClick={() => requestChange('change a role', m.name, 'an admin')}><Send size={13} />Request a change</button></div>}
       <div className="grid rolegrid">
         {['viewer', 'handler', 'admin'].map(r => (
           <div key={r} className={`card pad rolecard ${m.role === r ? 'hl' : ''}`}>
@@ -48,7 +50,7 @@ function People() {
                 <td className="small"><span className="row" style={{ gap: 9 }}><span className="avatar me">{n.split(' ').map(x => x[0]).join('')}</span><b style={{ fontWeight: 600 }}>{n}</b>{n === m.name && <span className="pill">You</span>}</span></td>
                 <td className="small dim">{DEPT_NAME(d)}</td>
                 <td className="small dim">{d === 'ops' || d === 'council' ? 'Citywide' : 'My department'}</td>
-                <td><div className="seg sm">{['viewer', 'handler', 'admin'].map(r => <button key={r} className={roles[n] === r ? 'on' : ''} disabled={!ed || n === m.name} onClick={() => setRoles(x => ({ ...x, [n]: r }))}>{ROLE_NAME[r]}</button>)}</div></td>
+                <td>{ed && n !== m.name ? <div className="seg sm">{['viewer', 'handler', 'admin'].map(r => <button key={r} className={roles[n] === r ? 'on' : ''} onClick={() => setRoles(x => ({ ...x, [n]: r }))}>{ROLE_NAME[r]}</button>)}</div> : <span className={`rolechip r-${roles[n]}`}>{ROLE_NAME[roles[n]]}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -72,7 +74,7 @@ function Notifications() {
   return (
     <div className="page wide">
       <Head title="Settings" sub={`What reaches ${m.first} outside the inbox. Everything else the AI only records in the activity panel.`} tabs={TABS} />
-      <div className="callout" style={{ marginBottom: 14 }}><Info size={15} style={{ flex: 'none' }} />Residents are only messaged at four moments: scheduled, crew on the way, fixed, and rescheduled. Crews are only notified about new jobs, changes to their jobs and dispatch messages.</div>
+      <div className="callout" style={{ marginBottom: 14 }}><Info size={15} style={{ flex: 'none' }} />Residents are messaged when their report is received, when the city needs more information, when it is scheduled, when a crew is on the way, when it is fixed, if the date changes, and if it is transferred, cancelled or cannot be fixed (with the reason). Crews are only notified about new jobs, changes to their jobs and dispatch messages.</div>
       <div className="card">
         <table className="table">
           <thead><tr><th>When</th><th style={{ width: 110, textAlign: 'center' }}>Bell</th><th style={{ width: 110, textAlign: 'center' }}>Email</th><th style={{ width: 110, textAlign: 'center' }}>Text</th></tr></thead>

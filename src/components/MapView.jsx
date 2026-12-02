@@ -57,6 +57,11 @@ function buildStyle(P, light) {
       hoods: { type: 'geojson', data: { type: 'FeatureCollection', features: DISTRICTS.map(d => ({ type: 'Feature', properties: { name: d.name }, geometry: { type: 'Point', coordinates: d.ll } })) } },
       path: { type: 'geojson', data: empty },
       reqs: { type: 'geojson', data: empty, cluster: true, clusterRadius: 46, clusterMaxZoom: 12, clusterProperties: { high: ['+', ['case', ['==', ['get', 'level'], 'high'], 1, 0]] } },
+      bg: { type: 'geojson', data: empty },
+      paths: { type: 'geojson', data: empty },
+      spokes: { type: 'geojson', data: empty },
+      heat: { type: 'geojson', data: empty },
+      hoodfill: { type: 'geojson', data: empty },
     },
     layers: [
       { id: 'bg', type: 'background', paint: { 'background-color': P.land } },
@@ -70,10 +75,16 @@ function buildStyle(P, light) {
       { id: 'rail', type: 'line', source: 'omt', 'source-layer': 'transportation', minzoom: 12, filter: ['match', ['get', 'class'], ['rail', 'transit'], true, false], paint: { 'line-color': P.rail, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
       ...(light ? roads(P, true) : []),
       ...roads(P, false),
+      { id: 'hood-fill', type: 'circle', source: 'hoodfill', paint: { 'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, 14, 12, 46, 14, 170], 'circle-color': ['get', 'color'], 'circle-opacity': ['case', ['get', 'on'], 0.8, 0.5], 'circle-blur': 0.35, 'circle-stroke-width': ['case', ['get', 'on'], 2, 0], 'circle-stroke-color': '#fff' } },
+      { id: 'heat', type: 'heatmap', source: 'heat', layout: { visibility: 'none' }, paint: { 'heatmap-weight': ['get', 'w'], 'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 18, 14, 40], 'heatmap-intensity': 0.9, 'heatmap-opacity': 0.75, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(0,0,0,0)', 0.2, 'rgba(157,185,195,.45)', 0.45, 'rgba(234,172,101,.7)', 0.75, 'rgba(219,104,81,.85)', 1, 'rgba(255,90,78,.95)'] } },
       { id: 'route-glow', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(42, 6), 'line-opacity': 0.25, 'line-blur': 5 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
       { id: 'route', type: 'line', source: 'routes', paint: { 'line-color': ['match', ['get', 'band'], 'done', '#8E8E93', 'soon', '#30D158', 'mid', '#FF9F0A', '#FF453A'], 'line-width': mw(9, 2.4) }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
-      { id: 'path-glow', type: 'line', source: 'path', paint: { 'line-color': '#0A84FF', 'line-width': 9, 'line-opacity': 0.18, 'line-blur': 3 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
-      { id: 'path', type: 'line', source: 'path', paint: { 'line-color': '#0A84FF', 'line-width': 3, 'line-dasharray': [1.5, 1.2] }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'paths', type: 'line', source: 'paths', paint: { 'line-color': ['case', ['get', 'blocked'], '#E5484D', '#F5B871'], 'line-width': ['case', ['get', 'on'], 3.2, 1.2], 'line-opacity': ['case', ['get', 'on'], 0.95, 0.16] }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'path-glow', type: 'line', source: 'path', paint: { 'line-color': '#F5B871', 'line-width': 10, 'line-opacity': 0.22, 'line-blur': 4 }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'path', type: 'line', source: 'path', paint: { 'line-color': light ? '#C98A3A' : '#F5B871', 'line-width': 3.2, 'line-dasharray': [1.6, 1.1] }, layout: { 'line-cap': 'round', 'line-join': 'round' } },
+      { id: 'spokes', type: 'line', source: 'spokes', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-color': '#9DB9C3', 'line-width': 1.4, 'line-opacity': 0.8, 'line-dasharray': [2, 1.5] } },
+      { id: 'spoke-dots', type: 'circle', source: 'spokes', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 4.2, 'circle-color': '#9DB9C3', 'circle-stroke-color': light ? '#fff' : '#16181c', 'circle-stroke-width': 1.5 } },
+      { id: 'bg-dots', type: 'circle', source: 'bg', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 2.4, 15, 4.5], 'circle-color': ['match', ['get', 'level'], 'high', '#F07A62', 'medium', '#E8B47A', light ? '#8B938C' : '#7f8781'], 'circle-opacity': 0.8, 'circle-stroke-color': light ? '#fff' : '#121418', 'circle-stroke-width': 1 } },
       {
         id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13.5, filter: ['!', ['has', 'hide_3d']],
         paint: {
@@ -95,6 +106,7 @@ function buildStyle(P, light) {
         layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 9.5, 15, 12], 'text-letter-spacing': 0.14, 'text-max-width': 8, 'text-padding': 6 },
         paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
       { id: 'hood-label', type: 'symbol', source: 'hoods', minzoom: 11, maxzoom: 14.2, layout: { 'text-field': ['upcase', ['get', 'name']], 'text-font': FONT_B, 'text-size': ['interpolate', ['linear'], ['zoom'], 11, 9.5, 14, 12.5], 'text-letter-spacing': 0.16, 'text-max-width': 8 }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.4, 'text-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.7, 13.6, 1, 14.2, 0] } },
+      { id: 'hood-val', type: 'symbol', source: 'hoodfill', layout: { 'text-field': ['get', 'label'], 'text-font': FONT_B, 'text-size': 11.5, 'text-allow-overlap': false }, paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,.55)', 'text-halo-width': 1.2 } },
       { id: 'place-town', type: 'symbol', source: 'omt', 'source-layer': 'place', minzoom: 7.5, maxzoom: 13, filter: ['match', ['get', 'class'], ['town', 'village'], true, false],
         layout: { 'text-field': ['get', 'name'], 'text-font': FONT_R, 'text-size': ['interpolate', ['linear'], ['zoom'], 8, 10, 12, 13] }, paint: { 'text-color': P.placeSub, 'text-halo-color': P.halo, 'text-halo-width': 1.2 } },
       { id: 'place-city', type: 'symbol', source: 'omt', 'source-layer': 'place', maxzoom: 12, filter: ['==', ['get', 'class'], 'city'],
@@ -132,11 +144,13 @@ const boundsOf = reqs => {
 }
 
 const iconCache = {}
+const TRUCK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>'
 const iconSvg = c => (iconCache[c] ||= renderToStaticMarkup(createElement(CAT_ICON[c] || Navigation2, { size: 14, strokeWidth: 2.2 })))
 
 export default function MapView({
   requests = [], selected, onSelect, snow, now, height = 460, theme: themeProp, home, legend = true,
   labels = true, total, path, stops, forcePins = false, initial = 'city', compact = false, tags = true, interactive = true, onPick,
+  bg, paths, spokes, crews, hazards, pois, truck, flashes, hoverId, onHover, layers, hoods, onHood, heat, legendExtra, focusZoom = 16.2, controls = true, onCenter, centerPin = false,
 }) {
   const wrap = useRef(null), box = useRef(null), map = useRef(null)
   const markers = useRef(new Map()), extras = useRef([])
@@ -152,7 +166,10 @@ export default function MapView({
   const s = getState()
   const ranked = useMemo(() => requests.map(q => ({ q, p: priorityOf(q, s) })), [requests, s])
   const pickRef = useRef(setPick); pickRef.current = id => { setPick(id); onPick?.(id) }
-  const tipRef = useRef(setTip); tipRef.current = setTip
+  const tipRef = useRef(setTip); tipRef.current = id => { setTip(id); onHover?.(id) }
+  const hoodRef = useRef(onHood); hoodRef.current = onHood
+  const centerRef = useRef(onCenter); centerRef.current = onCenter
+  const counts = useRef(null)
 
   // Small maps show the same view as the full-size map, just scaled down:
   // every halving of the width is one zoom level less.
@@ -161,7 +178,7 @@ export default function MapView({
     const m = map.current; if (!m) return
     const k = ks.current
     if (initial === 'home' && home) m.flyTo({ center: toLL(home.x, home.y), zoom: 15.7 + k, pitch: tilt ? 50 : 0, bearing: tilt ? -18 : 0, duration: animate ? 900 : 0 })
-    else if (initial === 'focus' && requests[0]) m.flyTo({ center: toLL(requests[0].x, requests[0].y), zoom: 16.2 + k, pitch: 45, bearing: -15, duration: animate ? 900 : 0 })
+    else if (initial === 'focus' && requests[0]) m.flyTo({ center: toLL(requests[0].x, requests[0].y), zoom: focusZoom + k, pitch: 45, bearing: -15, duration: animate ? 900 : 0 })
     else m.fitBounds(boundsOf(requests), { padding: compact ? 20 : 48, maxZoom: 15, pitch: tilt ? 45 : 0, bearing: 0, duration: animate ? 900 : 0 })
   }
 
@@ -181,6 +198,8 @@ export default function MapView({
     m.scrollZoom.setWheelZoomRate(1 / 160)
     m.on('load', () => { if (compact || forcePins) for (const l of ['cluster', 'cluster-halo', 'cluster-n', 'single']) m.setLayoutProperty(l, 'visibility', 'none'); setReady(true); fitCity(false); setZoom(m.getZoom()) })
     m.on('zoomend', () => setZoom(m.getZoom()))
+    m.on('moveend', () => { const c = m.getCenter(); centerRef.current?.([c.lng, c.lat]) })
+    if (centerPin) { m.on('dragstart', () => wrap.current?.classList.add('dragging')); m.on('dragend', () => wrap.current?.classList.remove('dragging')) }
     m.on('zoom', () => setZoom(m.getZoom()))
     m.on('rotate', () => setBearing(m.getBearing()))
     m.on('pitchend', () => setTilt(m.getPitch() > 10))
@@ -188,7 +207,8 @@ export default function MapView({
     // clicking a cluster zooms into it
     m.on('click', 'cluster', async e => { const f = e.features[0]; const z = await m.getSource('reqs').getClusterExpansionZoom(f.properties.cluster_id); m.easeTo({ center: f.geometry.coordinates, zoom: Math.max(z, 12.8), duration: 600 }) })
     m.on('click', 'single', e => m.easeTo({ center: e.features[0].geometry.coordinates, zoom: 14.5, duration: 600 }))
-    for (const l of ['cluster', 'single']) { m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' }); m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' }) }
+    m.on('click', 'hood-fill', e => hoodRef.current?.(e.features[0].properties.id))
+    for (const l of ['cluster', 'single', 'hood-fill']) { m.on('mouseenter', l, () => { m.getCanvas().style.cursor = 'pointer' }); m.on('mouseleave', l, () => { m.getCanvas().style.cursor = '' }) }
     const add = (el, ll, opts = {}) => extras.current.push(new maplibregl.Marker({ element: el, ...opts }).setLngLat(ll).addTo(m))
     if (home) {
       const el = document.createElement('div'); el.className = 'mv-home'; el.innerHTML = '<i></i><b></b>'
@@ -208,7 +228,9 @@ export default function MapView({
       seen.add(q.id)
       const done = ['resolved', 'closed'].includes(q.status)
       const n = q.reports.length
-      const cls = `mv-pin lv-${p.level}${done ? ' done' : ''}${(pick || selected) === q.id ? ' sel' : ''}${topIds.has(q.id) ? ' tagged' : ''}`
+      const prevN = counts.current?.get(q.id)
+      const fx = counts.current && prevN === undefined ? ' drop' : prevN !== undefined && n > prevN ? ' absorb' : ''
+      const cls = `mv-pin lv-${p.level}${done ? ' done' : ''}${(pick || selected) === q.id ? ' sel' : ''}${hoverId === q.id ? ' hov' : ''}${topIds.has(q.id) ? ' tagged' : ''}${q.flags?.includes('blocked') && !done ? ' blocked' : ''}${stops?.[q.id] ? ' numbered' : ''}`
       let mk = markers.current.get(q.id)
       if (!mk) {
         const el = document.createElement('button'); el.type = 'button'
@@ -222,12 +244,14 @@ export default function MapView({
       const el = mk.getElement()
       el.dataset.id = q.id
       el.className = `maplibregl-marker ${cls}`
+      if (fx) { el.classList.add(fx.trim()); setTimeout(() => el.classList.remove(fx.trim()), 1600) }
       el.setAttribute('aria-label', `${CATEGORIES[q.category].label}, ${q.address}`)
-      const html = `<span class="halo"></span><span class="core">${iconSvg(q.category)}</span>${stops?.[q.id] ? `<span class="n stop">${stops[q.id]}</span>` : n > 2 ? `<span class="n">${n}</span>` : ''}${topIds.has(q.id) ? `<span class="tag">${CATEGORIES[q.category].label} · ${n}</span>` : ''}`
+      const html = `<span class="halo"></span><span class="core">${done ? '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : iconSvg(q.category)}</span>${stops?.[q.id] ? `<span class="n stop">${stops[q.id]}</span>` : n > 2 ? `<span class="n">${n}</span>` : ''}${q.flags?.includes('blocked') && !done ? '<span class="bang">!</span>' : ''}${topIds.has(q.id) ? `<span class="tag">${CATEGORIES[q.category].label} · ${n}</span>` : ''}`
       if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html }
     })
     for (const [id, mk] of markers.current) if (!seen.has(id)) { mk.remove(); markers.current.delete(id) }
-  }, [ranked, pick, selected, ready, theme, snow, stops])
+    if (ready) counts.current = new Map(ranked.map(({ q }) => [q.id, q.reports.length]))
+  }, [ranked, pick, selected, ready, theme, snow, stops, hoverId])
 
   // cluster source mirrors the pins for region zooms
   useEffect(() => {
@@ -246,6 +270,59 @@ export default function MapView({
     const m = map.current; if (!m || !ready) return
     m.getSource('routes')?.setData(routeLines(snow, now))
   }, [snow, now, ready])
+
+  // background dots: every other open request, small (MP1)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    m.getSource('bg')?.setData({ type: 'FeatureCollection', features: (bg || []).map(q => ({ type: 'Feature', properties: { level: priorityOf(q, s).level }, geometry: { type: 'Point', coordinates: toLL(q.x, q.y) } })) })
+  }, [bg, ready])
+  // every crew's route, the chosen one bright (MP4)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    m.getSource('paths')?.setData({ type: 'FeatureCollection', features: (paths || []).filter(p => p.pts.length > 1).map(p => ({ type: 'Feature', properties: { on: !!p.on, blocked: !!p.blocked }, geometry: { type: 'LineString', coordinates: p.pts.map(x => toLL(x.x, x.y)) } })) })
+  }, [paths, ready])
+  // merged reports around one request, joined to it (MP2)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    const f = []
+    if (spokes) spokes.pts.forEach(p => { f.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [toLL(p.x, p.y), toLL(spokes.center.x, spokes.center.y)] } }); f.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: toLL(p.x, p.y) } }) })
+    m.getSource('spokes')?.setData({ type: 'FeatureCollection', features: f })
+  }, [spokes, ready])
+  // neighbourhood bubbles (MP5)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    m.getSource('hoodfill')?.setData({ type: 'FeatureCollection', features: (hoods || []).map(h => ({ type: 'Feature', properties: { id: h.id, color: h.color, label: h.label, on: !!h.on }, geometry: { type: 'Point', coordinates: h.ll } })) })
+  }, [hoods, ready])
+  // layer switches (MP3)
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    const L = layers || {}
+    m.getSource('heat')?.setData({ type: 'FeatureCollection', features: (heat || []).map(q => ({ type: 'Feature', properties: { w: Math.min(1, q.reports.length / 6) }, geometry: { type: 'Point', coordinates: toLL(q.x, q.y) } })) })
+    m.setLayoutProperty('heat', 'visibility', L.heat ? 'visible' : 'none')
+    for (const l of ['poi-dot', 'poi-label']) m.setLayerZoomRange(l, L.pois ? 11.5 : 15, 24)
+    for (const l of ['route', 'route-glow']) m.setLayoutProperty(l, 'visibility', L.snow === false ? 'none' : 'visible')
+  }, [layers, heat, ready])
+  // DOM markers that are not requests: crews, hazards, places, a moving truck, brief "new report" drops
+  const others = useRef([])
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    others.current.forEach(mk => mk.remove()); others.current = []
+    const add = (html, cls, x, y, title) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; if (title) el.title = title; others.current.push(new maplibregl.Marker({ element: el }).setLngLat(toLL(x, y)).addTo(m)) }
+    ;(crews || []).forEach(c => add(`<span class="tr">${TRUCK}</span>${c.label ? `<span class="trl">${c.label}</span>` : ''}`, `mv-truck ${c.on ? 'on' : ''} ${c.state || ''}`, c.x, c.y, c.name))
+    ;(hazards || []).forEach(h => add(`<span class="hz">!</span><span class="hzl">${h.label}</span>`, `mv-haz ${h.kind || ''}`, h.x, h.y))
+    ;(pois || []).forEach(p => add(`<span class="pi">${p.kind === 'hospital' ? '+' : p.kind === 'bus' ? 'B' : 'S'}</span><span class="pl">${p.label}</span>`, `mv-poi ${p.kind || ''}`, p.x, p.y))
+    if (truck) add(`<span class="tr">${TRUCK}</span><span class="trl">${truck.label}</span>`, 'mv-truck live on', truck.x, truck.y)
+  }, [crews, hazards, pois, truck, ready, theme])
+  const seenFlash = useRef(new Set())
+  useEffect(() => {
+    const m = map.current; if (!m || !ready) return
+    ;(flashes || []).forEach(f => {
+      if (seenFlash.current.has(f.key)) return; seenFlash.current.add(f.key)
+      const el = document.createElement('div'); el.className = `mv-flash ${f.kind}`; el.innerHTML = '<i></i><b></b>'
+      const mk = new maplibregl.Marker({ element: el }).setLngLat(toLL(f.x, f.y)).addTo(m)
+      setTimeout(() => mk.remove(), 2600)
+    })
+  }, [flashes, ready])
 
   // follow the selected request
   useEffect(() => {
@@ -280,8 +357,9 @@ export default function MapView({
   return (
     <div ref={wrap} className={`mapview ${theme === 'light' ? 'light' : 'dark'} ${zc} ${full ? 'is-full' : ''} ${compact ? 'compact' : ''}`} style={{ height: full ? undefined : height }}>
       <div ref={box} className="mv-canvas" />
-      {!snow && !compact && <div className="mv-live"><i />Live · {total ?? openCount} open{total > openCount ? ` · top ${openCount} shown` : ''}</div>}
-      {interactive && (
+      {centerPin && <div className="mv-centerpin" aria-hidden="true"><b /><i /></div>}
+      {!snow && !compact && !hoods && <div className="mv-live"><i />Live · {total ?? openCount} open{total > openCount ? ` · top ${openCount} shown` : ''}</div>}
+      {interactive && controls && (
         <div className="mv-ctrl">
           <div className="grp">
             <button onClick={() => map.current?.zoomIn()} aria-label="Zoom in" title="Zoom in"><Plus size={17} /></button>
@@ -317,7 +395,7 @@ export default function MapView({
         <div className="mv-legend">
           {snow
             ? <><span><i style={{ background: '#30D158' }} />Within 2 h</span><span><i style={{ background: '#FF9F0A' }} />2–5 h</span><span><i style={{ background: '#FF453A' }} />Over 5 h</span></>
-            : <><span><i className="lv-high" />High</span><span><i className="lv-medium" />Medium</span><span><i className="lv-low" />Low</span><span className="hint">Circle = requests nearby · badge = merged reports</span></>}
+            : <><span><i className="lv-high" />High</span><span><i className="lv-medium" />Medium</span><span><i className="lv-low" />Low</span>{crews && <span><i className="lg-truck" />Crew</span>}{spokes && <span><i className="lg-rep" />Resident report</span>}{legendExtra}<span className="hint">Circle with a number = requests nearby · small badge = reports merged</span></>}
         </div>
       )}
     </div>

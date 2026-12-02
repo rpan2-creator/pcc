@@ -8,7 +8,7 @@ import { CatIcon, HealthRing, healthColor, Num } from '../components/ui.jsx'
 import { Link, navigate } from '../router.jsx'
 import { GUIDE } from '../guide.js'
 
-const N = 46
+const N = 23
 function Vortex() {
   const ref = useRef(null)
   useEffect(() => {
@@ -29,7 +29,7 @@ function Vortex() {
         let z = (it.z + (reduce ? 0 : t * 0.035)) % 1           // 0 far -> 1 near
         const depth = -1600 + z * 1900                          // translateZ
         const ang = it.a + spin
-        const rad = (0.2 + z * 0.62) * Math.max(W, H) * 0.62 * it.r
+        const rad = (0.46 + z * 0.5) * Math.max(W, H) * 0.6 * it.r
         const x = Math.cos(ang) * rad - mx * 120 * z
         const y = Math.sin(ang) * rad * 0.62 - my * 90 * z
         const op = z < 0.12 ? z / 0.12 : z > 0.9 ? (1 - z) / 0.1 : 1
@@ -72,6 +72,48 @@ const PIPE = [
   ['res', Check, 'Confirm', 'Resident checks the fix', 'Resident'],
 ]
 
+// L3: one report comes in and the AI does five things a person used to do by hand.
+const AI5 = [
+  [Camera, 'Reads it', 'Type, size and place from one photo and a sentence', '4 min'],
+  [Layers, 'Finds the duplicates', '11 earlier reports of the same pothole become votes', '6 min'],
+  [Route, 'Sends it to the right team', 'Public Works owns potholes; Water & Sewer gets drains', '5 min'],
+  [Scale, 'Puts it in order', 'School bus stop, 22 votes, 4 days open: high priority', '3 min'],
+  [BellRing, 'Tells everyone', '12 residents get the date, in their language', '15 min'],
+]
+function AIDoes() {
+  const [on, setOn] = useState(-1)
+  const ref = useRef(null)
+  useEffect(() => {
+    const el = ref.current; if (!el) return
+    let t = []
+    const io = new IntersectionObserver(es => { if (es[0].isIntersecting) { io.disconnect(); AI5.forEach((_, i) => t.push(setTimeout(() => setOn(i), 500 + i * 700))); t.push(setTimeout(() => setOn(5), 500 + 5 * 700)) } }, { threshold: .35 })
+    io.observe(el); return () => { io.disconnect(); t.forEach(clearTimeout) }
+  }, [])
+  return (
+    <section className="lsec aidoes" id="ai" ref={ref}>
+      <h2>What the AI does for you</h2>
+      <p className="lead">A resident sends one pothole. Before any person looks at it, the AI has done five jobs.</p>
+      <div className="ad-flow">
+        <div className="ad-in"><img src={VORTEX[0]?.src} alt="" referrerPolicy="no-referrer" /><span>“Huge pothole on Murray Ave near the bus stop.”</span></div>
+        <div className="ad-steps">
+          {AI5.map(([I, t, d, was], i) => (
+            <div key={t} className={`ad-st ${i <= on ? 'on' : ''}`}>
+              <span className="ad-i"><I size={18} /></span>
+              <div><b>{t}</b><small>{d}</small></div>
+              <span className="ad-was">by hand: <s>{was}</s></span>
+            </div>
+          ))}
+        </div>
+        <div className={`ad-out ${on >= 5 ? 'on' : ''}`}>
+          <span className="ad-person"><Users size={20} /></span>
+          <b>A person only confirms</b>
+          <small>One click: “Accept and assign”. About 33 minutes of sorting, calling and texting, done before they open it.</small>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export default function Landing() {
   const s = useStore()
   const h = healthOf(s)
@@ -85,7 +127,7 @@ export default function Landing() {
   return (
     <div className="landing">
       <nav className={`lnav ${scrolled ? 'scrolled' : ''}`}>
-        <Link to="/" className="row" style={{ gap: 10 }}><Logo size={30} /><b style={{ fontSize: 16, letterSpacing: '-.01em' }}>PCC</b><span className="tiny muted" style={{ marginLeft: 2 }}>Public Complaint Coordinator</span></Link>
+        <Link to="/" className="row" style={{ gap: 10 }} aria-label="PCC home"><Logo size={30} /><span className="tiny muted" style={{ marginLeft: 2 }}>Public Complaint Coordinator</span></Link>
         <span className="spacer" />
         <a href="#why" className="btn ghost sm">Why</a>
         <a href="#how" className="btn ghost sm">How it works</a>
@@ -103,8 +145,8 @@ export default function Landing() {
         <div className="hero-fade" />
         <div className="hero-center">
           <span className="hero-tag"><b>AI agent</b>for city services · Pittsburgh concept</span>
-          <h1 style={{ marginTop: 22 }}>Every city problem.<br /><span className="glow">One coordinator.</span></h1>
-          <p>An AI coordinator between residents, city staff and field crews.</p>
+          <h1 className="hero-logo" aria-label="PCC, Public Complaint Coordinator"><Logo size={150} /></h1>
+          <p className="hero-line">One AI coordinator between residents, city staff and field crews. Every city problem, from report to confirmed fix.</p>
           <div className="hero-portals">
             {[
               ['/ops', 'staff', Building2, 'Staff console', 'One inbox for every city employee', 'Open the console', '/shots/staff.jpg'],
@@ -114,7 +156,7 @@ export default function Landing() {
               <Link key={to} to={to} className={`hpc ${k} spot`}>
                 <span className={`hpc-img ${k === 'staff' ? 'wide' : 'tall'}`}><img src={img} alt="" loading="lazy" /></span>
                 <span className="hpc-t"><span className="pi"><I size={18} /></span><span><b>{t}</b><small>{line}</small></span></span>
-                <span className="btn sm hpc-go">{cta}<ArrowRight size={13} /></span>
+                <span className="btn sm primary hpc-go">{cta}<ArrowRight size={13} /></span>
               </Link>
             ))}
           </div>
@@ -124,6 +166,8 @@ export default function Landing() {
         </div>
         <div className="scrollhint"><i />Scroll</div>
       </header>
+
+      <AIDoes />
 
       <section className="lsec reveal" id="who">
         <h2>Three apps. One loop.</h2>

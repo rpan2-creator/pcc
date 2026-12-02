@@ -1,6 +1,6 @@
-import { submitReport, assign, crewEnRoute, crewCheckIn, crewClose, confirmFix, getState, clearRun } from './store.js'
+import { submitReport, assign, crewEnRoute, crewCheckIn, crewClose, confirmFix, getState, clearRun, runCommand } from './store.js'
 import { navigate } from './router.jsx'
-import { openDrawer, closeDrawer, me } from './session.js'
+import { openDrawer, closeDrawer, me, setPalette } from './session.js'
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
 
@@ -21,6 +21,9 @@ export const GUIDE = [
   { app: 'staff', who: 'Dana', path: '/ops', before: () => openDrawer('REQ-2041', { action: true }), target: '.drawer .dw-go .btn.primary', title: 'Confirm: the crew and the residents hear at once',
     text: 'The AI already picked the free crew and a day. One click books it, puts the job in the crew app and texts every resident who reported it.', actionLabel: 'Confirm for me',
     action: async () => { const q = q41(); if (['new', 'accepted'].includes(q.status)) { const s = getState(); const c = s.crews.find(x => x.dept === 'publicworks' && x.status === 'available') || s.crews.find(x => x.dept === 'publicworks'); assign('REQ-2041', c.id, 1, me().name) } closeDrawer() } },
+  { app: 'ai', who: 'Dana asks, the AI does it', path: '/ops', before: () => setTimeout(() => setPalette(true, 'Send an update to everyone who reported on Murray Ave'), 400), target: '.palette .pv-go .btn.primary', title: 'Dana tells the AI to do a task',
+    text: 'Not a chat: she types one instruction. The AI shows its plan, who it touches and whether it can be undone. She confirms; it ticks off each step and logs it.', actionLabel: 'Run it for me',
+    action: async () => { setPalette(true, 'Send an update to everyone who reported on Murray Ave'); await wait(900); const b = document.querySelector('.palette .pv-go .btn.primary'); if (b) b.click(); else runCommand('murray', me().name); await wait(3600); setPalette(false) } },
   { app: 'crew', who: 'Tom', path: '/crew', target: '.screen .nextjob .lbtn, .screen .nextjob .btn', title: 'Next morning it is on Tom\'s route',
     text: 'Stops are ordered by risk and distance. “Start route” tells residents a crew is on the way.', actionLabel: 'Start the route',
     action: async () => { const q = q41(); if (q.status === 'scheduled' && !q.enRoute) crewEnRoute('REQ-2041', 12); navigate('/crew/job/REQ-2041') } },
@@ -31,5 +34,5 @@ export const GUIDE = [
     text: 'She sees the before and after photos. Only her “It\'s fixed” closes the request.', actionLabel: 'Tap “It\'s fixed”',
     action: async () => { if (q41().status === 'resolved') confirmFix('REQ-2041', true) } },
   { app: 'staff', who: 'Dana', path: '/ops/requests/REQ-2041', target: '.wf', title: 'One record, three apps, loop closed',
-    text: 'All seven steps are lit. The timeline shows who did what in each app. Every action, by the AI or a person, can be undone from AI & data.' },
+    text: 'All seven steps are lit. The timeline shows who did what in each app. Every action, by the AI or a person, can be undone from AI oversight.' },
 ]

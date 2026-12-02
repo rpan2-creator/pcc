@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { History, Database, SlidersHorizontal, Undo2, Users, Lock, ArrowUp, ArrowDown, Minus, X } from 'lucide-react'
-import { useStore, priorityOf, setWeight, commitWeights, setRule, FACTOR_LABEL } from '../../store.js'
+import { History, Database, SlidersHorizontal, Undo2, Users, Lock, ArrowUp, ArrowDown, Minus, X, Send, Info } from 'lucide-react'
+import { useStore, priorityOf, setWeight, commitWeights, setRule, FACTOR_LABEL, AUTO, setAuto, requestChange } from '../../store.js'
 import { CATEGORIES, districtName } from '../../data/city.js'
 import { useMe, can, why, openDrawer } from '../../session.js'
 import { AgentMark, FeedIcon, CatIcon, Priority } from '../../components/ui.jsx'
@@ -15,7 +15,7 @@ const KIND_LABEL = { merge: 'Merges', route: 'Routing', notify: 'Messages to res
 
 export default function Agent({ sub }) {
   const s = useStore()
-  if (sub === 'data') return <DataPage s={s} head={<Head title="AI & data" sub="Eight sources feed the AI. Not all of it is clean, so every record is checked before it counts." tabs={TABS} />} />
+  if (sub === 'data') return <DataPage s={s} head={<Head title="AI oversight" sub="Eight sources feed the AI. Not all of it is clean, so every record is checked before it counts." tabs={TABS} />} />
   if (sub === 'rules') return <Rules s={s} />
   return <Log s={s} />
 }
@@ -32,7 +32,7 @@ function Log({ s }) {
     .filter(a => !kind || a.kind === kind)
   return (
     <div className="page wide">
-      <Head title="AI & data" sub="Every action by the AI and by people, with the reason. Anything that changed a request can be undone." tabs={TABS}
+      <Head title="AI oversight" sub="Every action by the AI and by people, with the reason. Anything that changed a request can be undone." tabs={TABS}
         actions={<div className="seg">{[['all', 'Everyone'], ['agent', 'AI'], ['people', 'People'], ['me', 'Me']].map(([k, l]) => <button key={k} className={who === k ? 'on' : ''} onClick={() => setWho(k)}>{l}</button>)}</div>} />
       {kind && <div className="fchips" style={{ marginBottom: 12 }}><button className="fchip on" onClick={() => setKind('')}>{KIND_LABEL[kind] || kind}<X size={12} /></button></div>}
       <div className="card">
@@ -64,6 +64,7 @@ function Log({ s }) {
 }
 
 const HELP = { safety: 'How dangerous it is, plus schools and hospitals nearby', community: 'Votes and number of reports from residents', age: 'Time open compared with the target for that type', resources: 'Whether the department has crews free', equity: 'Boost for districts that waited longer than the city median' }
+const AUTO_COUNT = { merge: 'merged', route: 'routed', notify: 'notified', nudge: 'nudges', dispatch: 'dispatched' }
 function Rules({ s }) {
   const m = useMe()
   const ed = can('rules', m)
@@ -72,12 +73,42 @@ function Rules({ s }) {
   const ranked = s.requests.filter(q => ['new', 'accepted'].includes(q.status)).map(q => ({ q, p: priorityOf(q, s) })).sort((a, b) => b.p.score - a.p.score)
   if (!base.current) base.current = ranked.map(x => x.q.id)
   const [dirty, setDirty] = useState(false)
+  const [hist, setHist] = useState(false)
   const totalW = Object.values(w).reduce((a, b) => a + b, 0) || 1
+  const auto = s.rules.auto || {}
+  const R = s.rules
   return (
     <div className="page wide">
-      <Head title="AI & data" sub="How the AI ranks work and when it must ask a person. Drag a slider, watch the order change, then apply." tabs={TABS}
-        actions={<><Act need="rules" onClick={() => { Object.entries({ safety: 35, community: 15, age: 20, resources: 15, equity: 15 }).forEach(([k, v]) => setWeight(k, v)); setDirty(true) }}>Restore defaults</Act><Act need="rules" className="btn primary" disabled={!dirty} onClick={() => { commitWeights(base.current.slice(0, 5), m.name); base.current = ranked.map(x => x.q.id); setDirty(false) }}>Apply to the city</Act></>} />
-      {!ed && <div className="callout" style={{ marginBottom: 14 }}><Lock size={15} style={{ flex: 'none' }} />{why('rules', m)} You can see the rules the AI follows.</div>}
+      <Head title="AI oversight" sub="What the AI may do on its own, how it ranks work, and when it must ask a person. People set these rules; the AI follows them." tabs={TABS}
+        actions={ed ? <><button className="btn" onClick={() => { Object.entries({ safety: 35, community: 15, age: 20, resources: 15, equity: 15 }).forEach(([k, v]) => setWeight(k, v)); setDirty(true) }}>Restore defaults</button><button className="btn primary" disabled={!dirty} onClick={() => { commitWeights(base.current.slice(0, 5), m.name); base.current = ranked.map(x => x.q.id); setDirty(false) }}>Apply to the city</button></> : <button className="btn" onClick={() => requestChange('review the AI rules', m.name, 'an admin')}><Send size={14} />Request a change</button>} />
+
+      {/* X10: which version is live, since when, approved by whom */}
+      <div className="card rulever">
+        <div className="rv-main"><span className="rv-v">v{R.version || 14}</span><div><b>Rules in force since {dayTime(R.effective || s.now)}</b><small>Approved by {R.approvedBy || 'Alicia Gomez'} (admin) · every change is logged and can be rolled back</small></div></div>
+        {!ed && <span className="rv-ro"><Lock size={13} />{m.role === 'viewer' ? 'You can read these rules. Changes need an admin.' : 'Only admins change rules. You can request a change.'}</span>}
+        <button className="btn sm ghost" onClick={() => setHist(h => !h)}><History size={13} />{hist ? 'Hide history' : 'Change history'}</button>
+        {hist && <div className="rv-hist">{(R.history || []).map(h => <div key={h.v}><span className="rv-v sm">v{h.v}</span><span>{h.what}</span><small>{h.by} · {dayTime(h.at)}</small></div>)}</div>}
+      </div>
+
+      {/* A6 / S14: what the AI does on its own */}
+      <div className="card autos">
+        <div className="cardhead"><AgentMark size="sm" /><h3>What the AI does on its own</h3><span className="sub">turn one off and that work comes to the inbox for a person instead</span></div>
+        <div className="auto-list">
+          {AUTO.map(([k, l, help, conf]) => {
+            const on = !!auto[k]
+            const n = s.stats[AUTO_COUNT[k]] || 0
+            return (
+              <div key={k} className={`auto-row ${on ? 'on' : ''}`}>
+                <div className="ar-t"><b>{l}</b><small>{help}</small></div>
+                <div className="ar-n"><b>{n}</b><small>today</small></div>
+                <div className="ar-c">{conf ? <><b>{conf}%</b><small>needs to be this sure</small></> : <small>always, by the rules</small>}</div>
+                {ed ? <button className={`toggle ${on ? 'on' : ''}`} aria-pressed={on} aria-label={l} onClick={() => setAuto(k, !on, m.name)}><i /></button> : <span className={`ar-ro ${on ? 'on' : ''}`}>{on ? 'On' : 'Off'}</span>}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
       <div className="grid" style={{ gridTemplateColumns: 'minmax(300px, .85fr) minmax(0, 1.15fr)', alignItems: 'start' }}>
         <div className="grid">
           <div className="card pad">
@@ -87,21 +118,22 @@ function Rules({ s }) {
               <div key={k} style={{ marginBottom: 18 }}>
                 <div className="row small"><b>{FACTOR_LABEL[k]}</b><span className="spacer" /><span className="mono" style={{ fontWeight: 750 }}>{Math.round((w[k] / totalW) * 100)}%</span></div>
                 <div className="tiny muted" style={{ margin: '2px 0 8px' }}>{HELP[k]}</div>
-                <input type="range" min="0" max="60" value={w[k]} disabled={!ed} onChange={e => { setWeight(k, +e.target.value); setDirty(true) }} aria-label={FACTOR_LABEL[k]} />
+                {ed ? <input type="range" min="0" max="60" value={w[k]} onChange={e => { setWeight(k, +e.target.value); setDirty(true) }} aria-label={FACTOR_LABEL[k]} /> : <div className="ro-bar"><i style={{ width: `${(w[k] / totalW) * 100}%` }} /></div>}
               </div>
             ))}
           </div>
           <div className="card pad">
             <h3 style={{ fontSize: 14.5, marginBottom: 16 }}>When the AI must ask a person</h3>
             <div style={{ marginBottom: 20 }}>
-              <div className="row small"><b>AI acts alone above</b><span className="spacer" /><span className="mono" style={{ fontWeight: 750 }}>{s.rules.threshold}% sure</span></div>
+              <div className="row small"><b>AI acts alone above</b><span className="spacer" /><span className="mono" style={{ fontWeight: 750 }}>{R.threshold}% sure</span></div>
               <div className="tiny muted" style={{ margin: '2px 0 8px' }}>Below this, the request goes to Inbox → Needs a decision.</div>
-              <input type="range" min="60" max="98" value={s.rules.threshold} disabled={!ed} onChange={e => setRule('threshold', +e.target.value)} aria-label="Confidence threshold" />
+              {ed ? <input type="range" min="60" max="98" value={R.threshold} onChange={e => setRule('threshold', +e.target.value)} aria-label="Confidence threshold" /> : <div className="ro-bar"><i style={{ width: `${((R.threshold - 60) / 38) * 100}%` }} /></div>}
+              <div className="conf-note"><Info size={13} /><span><b>Sure is not the same as right.</b> “{R.threshold}% sure” is how confident the AI is in one answer. How often it is right is measured separately: over the last 30 days, when it acted alone it was right 94% of the time (staff corrected 41 of 712).</span></div>
             </div>
             <div>
-              <div className="row small"><b>Fairness gap between districts</b><span className="spacer" /><span className="mono" style={{ fontWeight: 750 }}>{s.rules.equityGap.toFixed(1)} days</span></div>
+              <div className="row small"><b>Fairness gap between districts</b><span className="spacer" /><span className="mono" style={{ fontWeight: 750 }}>{R.equityGap.toFixed(1)} days</span></div>
               <div className="tiny muted" style={{ margin: '2px 0 8px' }}>A district waiting this much longer than average gets a priority boost.</div>
-              <input type="range" min="0.5" max="3" step="0.1" value={s.rules.equityGap} disabled={!ed} onChange={e => setRule('equityGap', +e.target.value)} aria-label="Equity gap" />
+              {ed ? <input type="range" min="0.5" max="3" step="0.1" value={R.equityGap} onChange={e => setRule('equityGap', +e.target.value)} aria-label="Equity gap" /> : <div className="ro-bar"><i style={{ width: `${((R.equityGap - 0.5) / 2.5) * 100}%` }} /></div>}
             </div>
           </div>
         </div>

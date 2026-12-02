@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { List, Map as MapIcon, KanbanSquare, Search, X, Users, ThumbsUp, Info, ArrowRight, Clock, HardHat, MapPin } from 'lucide-react'
-import { useStore, priorityOf, etaOf, isOpen } from '../../store.js'
+import { List, Map as MapIcon, KanbanSquare, Search, X, Users, ThumbsUp, Info, ArrowRight, Clock, HardHat, MapPin, ChevronLeft, ChevronRight, Layers, Flame, Truck, School, Snowflake } from 'lucide-react'
+import { useStore, priorityOf, etaOf, isOpen, ownerOf, timesOf, previewPlan } from '../../store.js'
+import { crewPos } from '../../crews.js'
 import { CATEGORIES, DEPARTMENTS, DISTRICTS, DOMAINS, districtName } from '../../data/city.js'
 import { useSession, inScope, openDrawer, useScope, useMe, DEPT_NAME } from '../../session.js'
 import { Photo, Priority, Status, CatIcon, WhyModal, Num, stateKey } from '../../components/ui.jsx'
@@ -49,18 +50,18 @@ export default function Requests() {
         <Head title="Requests" sub={scope === 'all' ? 'Every request in the city, ranked by the AI with your priority rules.' : `Only ${DEPT_NAME(m.dept)}. Switch to Citywide in the top bar to see everything.`}
           actions={<div className="seg views">{VIEWS.map(([k, l, I]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setQS('view', k) }}><I size={14} />{l}</button>)}</div>} />
         <div className="rfilters">
-          {view !== 'board' && <div className="seg sttabs">{STATUS_TABS.map(([k, l, fn]) => <button key={k} className={st === k ? 'on' : ''} onClick={() => setSt(k)}>{l}<span className="n">{base.filter(x => fn(x.q)).length}</span></button>)}</div>}
+          {view !== 'board' && <div className="sttabs-wrap"><div className="seg sttabs">{STATUS_TABS.map(([k, l, fn]) => <button key={k} className={st === k ? 'on' : ''} onClick={() => setSt(k)}>{l}<span className="n">{base.filter(x => fn(x.q)).length}</span></button>)}</div><span className="tabhelp"><Info size={12} />“To accept”, “Scheduled” and “In progress” are parts of Open. “Awaiting resident” and “Closed” are finished work.</span></div>}
           <div className="rrow">
             <div className="rsearch"><Search size={15} /><input placeholder="Search address, ID, type or neighborhood" value={f.q} onChange={e => set('q', e.target.value)} />{f.q && <button onClick={() => set('q', '')} aria-label="Clear search"><X size={13} /></button>}</div>
             <label className="rsel"><span>Type</span><select value={f.domain} onChange={e => set('domain', e.target.value)}><option value="">All</option>{Object.entries(DOMAINS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</select></label>
             <label className="rsel"><span>Neighborhood</span><select value={f.district} onChange={e => set('district', e.target.value)}><option value="">All</option>{[...DISTRICTS].sort((a, b) => a.name.localeCompare(b.name)).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
             <label className="rsel"><span>Priority</span><select value={f.level} onChange={e => set('level', e.target.value)}><option value="">All</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></label>
             {chips.length > 0 && <div className="fchips">{chips.map(([k, l]) => <button key={k} className="fchip on" onClick={() => set(k, '')}>{l}<X size={12} /></button>)}<button className="btn sm ghost" onClick={() => setF({ q: '', domain: '', district: '', level: '' })}>Clear all</button></div>}
-            <span className="spacer" /><span className="tiny muted"><Num value={view === 'board' ? base.filter(x => isOpen(x.q)).length : rows.length} /> shown</span>
+            <span className="spacer" />
           </div>
         </div>
       </div>
-      {view === 'list' && <ListView rows={rows} s={s} onOpen={openIt} onWhy={setWhy} />}
+      {view === 'list' && <ListView rows={rows} s={s} onOpen={openIt} onWhy={setWhy} total={base.length} key={st + JSON.stringify(f)} />}
       {view === 'map' && <MapScreen rows={rows} s={s} onOpen={openIt} />}
       {view === 'board' && <Board base={base} s={s} />}
       {why && <WhyModal q={why.q} p={why.p} onClose={() => setWhy(null)} />}
@@ -68,35 +69,56 @@ export default function Requests() {
   )
 }
 
-function ListView({ rows, s, onOpen, onWhy }) {
+const PAGE = 40
+function ListView({ rows, s, onOpen, onWhy, total }) {
+  const [pg, setPg] = useState(0)
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE))
+  const view = rows.slice(pg * PAGE, pg * PAGE + PAGE)
   return (
     <div className="card">
+      <div className="rq-count"><b>Showing {rows.length ? pg * PAGE + 1 : 0}–{Math.min(rows.length, pg * PAGE + PAGE)} of {rows.length}</b><span>in this tab · {total} requests match your filters across all tabs · sorted by priority</span></div>
       <table className="table rtable">
-        <thead><tr><th>Problem</th><th>Where</th><th>Owner</th><th>Priority</th><th>Signals</th><th>Status</th><th>Expected</th><th /></tr></thead>
+        <thead><tr><th>Problem</th><th>Where</th><th>Owner</th><th>Priority</th><th>Signals</th><th>Status</th><th title="The date the city promised residents">City promise</th><th title="When a crew is booked">Crew date</th><th /></tr></thead>
         <tbody>
-          {rows.slice(0, 120).map(({ q, p }, i) => (
-            <tr key={q.id} className="click rowin" style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }} onClick={() => onOpen(q.id)}>
-              <td><div className="row" style={{ gap: 10 }}><Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ width: 40, aspectRatio: '1', borderRadius: 10, flex: 'none' }} /><div><b className="small" style={{ fontWeight: 650 }}>{CATEGORIES[q.category].label}</b><div className="id">{q.id}</div></div></div></td>
-              <td className="small">{q.address}<div className="tiny muted">{districtName(q.district)}</div></td>
-              <td className="small dim">{DEPARTMENTS[q.dept].short}</td>
-              <td><Priority p={p} /></td>
-              <td className="small dim"><span className="sig" title="Reports"><Users size={12} />{q.reports.length}</span><span className="sig" title="Votes"><ThumbsUp size={12} />{q.upvotes}</span></td>
-              <td><Status q={q} /></td>
-              <td className="small dim">{q.status === 'closed' ? '—' : etaOf(q, s).text}</td>
-              <td onClick={e => e.stopPropagation()}><button className="btn sm ghost rwhy" onClick={() => onWhy({ q, p })}><Info size={13} />Why</button></td>
-            </tr>
-          ))}
+          {view.map(({ q, p }, i) => {
+            const own = ownerOf(q), tm = timesOf(q, s)
+            return (
+              <tr key={q.id} className="click rowin" style={{ animationDelay: `${Math.min(i, 12) * 22}ms` }} onClick={() => onOpen(q.id)}>
+                <td><div className="row" style={{ gap: 10 }}><Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ width: 40, aspectRatio: '1', borderRadius: 10, flex: 'none' }} /><div><b className="small" style={{ fontWeight: 650 }}>{CATEGORIES[q.category].label}</b><div className="id">{q.id}</div></div></div></td>
+                <td className="small">{q.address}<div className="tiny muted">{districtName(q.district)}</div></td>
+                <td className={`small ${own.confirmed ? 'dim' : 'tbc'}`}>{own.short}</td>
+                <td><Priority p={p} /></td>
+                <td className="small dim"><span className="sig" title="Reports"><Users size={12} />{q.reports.length}</span><span className="sig" title="Votes"><ThumbsUp size={12} />{q.upvotes}</span></td>
+                <td><Status q={q} /></td>
+                <td className={`small ${tm.late ? 'late' : 'dim'}`}>{['closed', 'resolved'].includes(q.status) ? '—' : tm.late ? `Late · ${tm.dueText}` : tm.dueText}</td>
+                <td className="small dim">{q.status === 'closed' ? '—' : tm.etaText}</td>
+                <td onClick={e => e.stopPropagation()}><button className="btn sm ghost rwhy" onClick={() => onWhy({ q, p })}><Info size={13} />Why</button></td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       {!rows.length && <div className="empty">No requests match. Clear a filter or pick another status.</div>}
-      {rows.length > 120 && <div className="tiny muted" style={{ padding: 14, textAlign: 'center' }}>Showing the top 120 by priority. Narrow the filters to see the rest.</div>}
+      {pages > 1 && (
+        <div className="pager">
+          <button className="btn sm" disabled={pg === 0} onClick={() => setPg(pg - 1)}><ChevronLeft size={14} />Previous</button>
+          <span className="tiny muted">Page {pg + 1} of {pages}</span>
+          {Array.from({ length: pages }, (_, i) => <button key={i} className={`pgn ${i === pg ? 'on' : ''}`} onClick={() => setPg(i)}>{i + 1}</button>)}
+          <button className="btn sm" disabled={pg >= pages - 1} onClick={() => setPg(pg + 1)}>Next<ChevronRight size={14} /></button>
+        </div>
+      )}
     </div>
   )
 }
 
+const LAYERS = [['reqs', 'Requests', MapPin], ['heat', 'Repeat hotspots', Flame], ['crews', 'Crews', Truck], ['pois', 'Schools & hospitals', School], ['snow', 'Plow routes', Snowflake]]
 function MapScreen({ rows, s, onOpen }) {
   const [sel, setSel] = useState(null)
+  const [L, setL] = useState({ reqs: true, heat: false, crews: true, pois: false, snow: false })
   const q = rows.find(x => x.q.id === sel)?.q
+  const crews = useMemo(() => L.crews ? s.crews.map(c => ({ ...crewPos(c, s), id: c.id, name: c.name })).filter(c => c.state !== 'idle') : [], [L.crews, s.requests])
+  const heat = useMemo(() => L.heat ? s.requests.filter(r => r.status !== 'merged') : [], [L.heat, s.requests])
+  const snow = useMemo(() => L.snow ? (s.storm ? s.storm.plan : previewPlan(s)) : null, [L.snow, s.storm])
   return (
     <div className="mapscreen">
       <div className="ms-list card">
@@ -112,7 +134,11 @@ function MapScreen({ rows, s, onOpen }) {
         </div>
       </div>
       <div className="ms-map">
-        <MapView requests={rows.map(x => x.q)} selected={sel} onSelect={setSel} now={s.now} height="100%" />
+        <MapView requests={L.reqs ? rows.map(x => x.q) : []} selected={sel} onSelect={setSel} now={s.now} height="100%" crews={crews} heat={heat} snow={snow} layers={{ heat: L.heat, pois: L.pois, snow: L.snow }} legendExtra={L.heat ? <span><i style={{ background: 'linear-gradient(90deg,#9DB9C3,#EAAC65,#DB6851)', width: 22, borderRadius: 3 }} />Repeat reports</span> : null} />
+        <div className="layerbox">
+          <div className="lb-h"><Layers size={13} />Layers</div>
+          {LAYERS.map(([k, l, I]) => <button key={k} className={L[k] ? 'on' : ''} onClick={() => setL(x => ({ ...x, [k]: !x[k] }))} aria-pressed={L[k]}><I size={13} />{l}<i className="tg" /></button>)}
+        </div>
         {q && (
           <div className="pincard" key={q.id}>
             <Photo c={q.category} seed={q.id.charCodeAt(6)} style={{ width: 64, height: 64, aspectRatio: '1', borderRadius: 14, flex: 'none' }} />

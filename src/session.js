@@ -27,7 +27,7 @@ const RANK = { viewer: 0, handler: 1, admin: 2 }
 
 const KEY = 'pcc-session-v1'
 let st = (() => {
-  const d = { who: 'dana', scope: null, drawer: null, palette: false }
+  const d = { who: 'dana', scope: null, drawer: null, palette: false, paletteText: '' }
   try { return { ...d, ...JSON.parse(localStorage.getItem(KEY) || '{}'), drawer: null, palette: false } } catch { return d }
 })()
 const subs = new Set()
@@ -68,7 +68,7 @@ export function inScope(q, x = st) {
 // ---- drawer: one request (or one plan) opened over any page ----
 export function openDrawer(id, opts = {}) { set({ drawer: { id, action: !!opts.action, list: opts.list || st.drawer?.list || null, panel: opts.panel || null, n: (st.drawer?.n || 0) + 1 } }) }
 export function closeDrawer() { set({ drawer: null }) }
-export function setPalette(v) { set({ palette: v }) }
+export function setPalette(v, text = '') { set({ palette: v, paletteText: v ? text : '' }) }
 
 // ---- the inbox: everything the AI hands to a person ----
 const D = 864e5, H = 36e5

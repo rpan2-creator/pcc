@@ -195,9 +195,17 @@ export function makeSeed() {
   feed[1].unroute = 'REQ-2064'; feed[2].unroute = 'REQ-2062'
 
   return {
-    version: 8, now, requests, reports, residents: [...residents, priya], priya: priya.id, crews, plows,
+    version: 9, now, requests, reports, residents: [...residents, priya], priya: priya.id, crews, plows,
     feed, audit: [...dispatch.map(f => ({ ...f, id: 'A' + f.id.slice(1) })), ...feed.map(f => ({ ...f, id: 'A' + f.id.slice(1) }))].sort((a, b) => b.at - a.at), proposals: [], toasts: [],
-    rules: { weights: { safety: 35, community: 15, age: 20, resources: 15, equity: 15 }, threshold: 80, equityGap: 1.0, autoMerge: true, autoNotify: true },
+    rules: { weights: { safety: 35, community: 15, age: 20, resources: 15, equity: 15 }, threshold: 80, equityGap: 1.0, autoMerge: true, autoNotify: true,
+      auto: { merge: true, route: true, notify: true, nudge: true, dispatch: false },
+      version: 14, effective: now - 3 * D + 2 * H, approvedBy: 'Alicia Gomez',
+      history: [
+        { v: 14, at: now - 3 * D + 2 * H, by: 'Alicia Gomez', what: 'Raised the equity weight from 10 to 15' },
+        { v: 13, at: now - 17 * D, by: 'Alicia Gomez', what: 'Confidence threshold 75% → 80% after the October review' },
+        { v: 12, at: now - 41 * D, by: 'Luis Ortega', what: 'Added the crew availability factor' },
+      ] },
+    tasks: [], ratings: [], tickN: 0,
     storm: null, stats: { merged: 38, routed: 52, nudges: 6, notified: 71 },
     following: ['REQ-2041'], upvoted: [], downvoted: [], seq: 3000, running: null, guided: null,
     inbox: [{ id: 'M-1', at: now - 9 * D, reqId: 'REQ-1964', text: 'Your streetlight report at 2001 Murray Ave is closed. Thanks for helping.' }],

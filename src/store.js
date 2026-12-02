@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { makeSeed } from './data/seed.js'
 import { CATEGORIES, DEPARTMENTS, STREETS, DOMAINS, DISTRICTS, addressOnStreet, districtAt, districtName } from './data/city.js'
 
-const KEY = 'pcc-state-v13'
+const KEY = 'pcc-state-v14'
 const H = 3600e3, D = 24 * H
 
 let state = load()
@@ -11,11 +11,11 @@ const subs = new Set()
 function load() {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) { const s = JSON.parse(raw); if (s.version === 8) return { ...s, running: null, toasts: [] } }
+    if (raw) { const s = JSON.parse(raw); if (s.version === 9) return { ...s, running: null, toasts: [], tasks: [] } }
   } catch {}
   return makeSeed()
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...state, running: null, toasts: [] })) } catch {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...state, running: null, toasts: [], tasks: [] })) } catch {} }
 
 export function getState() { return state }
 function emit() { subs.forEach(f => f()) }
@@ -82,7 +82,7 @@ const rank = ({ q, p }) => (p.level === 'high' ? 1000 : p.level === 'medium' ? 5
 
 export function etaOf(q, s = state) {
   if (q.status === 'resolved') return { text: 'Fixed', short: 'Fixed', hours: 0, reason: 'The crew marked this fixed.' }
-  if (q.status === 'review') return { text: 'Being reviewed', short: '—', hours: null, reason: 'A city coordinator is confirming who should handle this.' }
+  if (q.status === 'review') return { text: 'Not scheduled yet', short: '—', hours: null, reason: 'The city is confirming which team handles this. A date follows once a team accepts it.' }
   if (q.category === 'snow' && s.storm) {
     const r = s.storm.plan.routes.find(r => r.street === q.street)
     if (r) {
@@ -157,10 +157,10 @@ export function findDuplicate(category, street, t, s = state) {
   return s.requests.filter(q => isOpen(q) && q.category === category && Math.hypot(q.x - A0.x, q.y - A0.y) < 40)
     .sort((a, b) => Math.hypot(a.x - A0.x, a.y - A0.y) - Math.hypot(b.x - A0.x, b.y - A0.y))[0] || null
 }
-export function submitReport({ category, street, t, text, channel = 'App', photo = true }) {
+export function submitReport({ category, street, t, text, channel = 'App', photo = true, own = false }) {
   const runId = `RUN-${Date.now()}`
   const A0 = addressOnStreet(street, t), x = A0.x, y = A0.y
-  const near = state.requests.filter(q => isOpen(q) && q.category === category && Math.hypot(q.x - x, q.y - y) < 40)
+  const near = own ? null : state.requests.filter(q => isOpen(q) && q.category === category && Math.hypot(q.x - x, q.y - y) < 40)
     .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]
   const cat = CATEGORIES[category]
   const dist = near ? Math.round(Math.hypot(near.x - x, near.y - y) * 4.2) : null
@@ -236,6 +236,7 @@ export function decideReview(id, choice, actor = 'Dana Reyes') {
       q.dept = choice
       q.status = 'new'
       tl(q, s.now, `${actor} routed this to ${DEPARTMENTS[choice].name}`, actor)
+      notifyResidents(s, q, `Update on ${id}: ${DEPARTMENTS[choice].name} will handle your report. You will hear again when a crew is booked.`)
       log(s, { actor, kind: 'review', text: `${actor} routed ${id} to ${DEPARTMENTS[choice].short}`, why: choice === q.guess ? 'Confirmed the agent\'s suggestion.' : 'Chose the alternative to the agent\'s suggestion. The agent will learn from this correction.', reqId: id, before })
       log(s, { kind: 'route', text: `Sent ${id} to ${DEPARTMENTS[choice].short} with the reviewer's note`, why: 'Routing confirmed by a person.', reqId: id, tool: 'Work order system' })
     } else if (q.reviewKind === 'category') {
@@ -273,6 +274,8 @@ export function commitWeights(prevTop, actor = 'Dana Reyes') {
     const top = s.requests.filter(q => ['new', 'accepted'].includes(q.status)).map(q => ({ q, p: priorityOf(q, s) })).sort((a, b) => b.p.score - a.p.score).slice(0, 5).map(x => x.q.id)
     const moved = top.filter(id => !prevTop.includes(id))
     log(s, { actor, kind: 'rules', text: `${actor} changed the priority weights`, why: Object.entries(s.rules.weights).map(([k, v]) => `${FACTOR_LABEL[k]} ${v}`).join(', ') })
+    s.rules.version = (s.rules.version || 14) + 1; s.rules.effective = s.now; s.rules.approvedBy = actor
+    s.rules.history = [{ v: s.rules.version, at: s.now, by: actor, what: 'Changed the priority weights: ' + Object.entries(s.rules.weights).map(([k, v]) => `${FACTOR_LABEL[k].toLowerCase()} ${v}`).join(', ') }, ...(s.rules.history || [])]
     log(s, { kind: 'priority', text: `Re-ranked ${s.requests.filter(isOpen).length} open requests with the new weights`, why: moved.length ? `${moved.join(', ')} moved into the top 5.` : 'The top 5 did not change.', tool: null })
   })
 }
@@ -430,6 +433,7 @@ export function reroute(id, dept, note, actor = 'Marcus Lee') {
     q.dept = dept; q.status = 'new'
     tl(q, s.now, `${actor} rerouted to ${DEPARTMENTS[dept].name}: ${note}`, actor)
     log(s, { actor, kind: 'reroute', text: `${actor} rerouted ${id} to ${DEPARTMENTS[dept].short}`, why: note || 'No note.', reqId: id, before })
+    notifyResidents(s, q, `Update on ${id}: your report was transferred to ${DEPARTMENTS[dept].name}${note ? ` (${note})` : ''}. Your place in line is kept.`, actor)
     log(s, { kind: 'learn', text: `Noted the correction on ${id} for future routing`, why: `Similar reports will lean toward ${DEPARTMENTS[dept].short}.`, reqId: id })
   })
 }
@@ -771,7 +775,8 @@ export function undo(auditId, actor = 'Dana Reyes') {
 }
 
 export function reset() {
-  try { localStorage.removeItem(KEY) } catch {}
+  try { localStorage.removeItem(KEY); localStorage.removeItem('pcc-crew') } catch {}
+  try { window.dispatchEvent(new Event('pcc-reset')) } catch {}
   state = makeSeed()
   emit()
 }
@@ -788,17 +793,358 @@ export function healthOf(s = state) {
     const lateWeight = overdue.reduce((a, q) => a + (['scheduled', 'in_progress'].includes(q.status) ? 0.35 : 1), 0)
     const ageRatio = open.length ? open.reduce((a, q) => a + Math.min(2, (s.now - q.createdAt) / (CATEGORIES[q.category].target * D)), 0) / open.length : 0
     const closed = all.filter(q => q.status === 'closed' && q.closedAt)
-    const onTime = closed.length ? closed.filter(q => q.closedAt - q.createdAt <= CATEGORIES[q.category].target * D).length / closed.length : 1
-    const score = Math.round(Math.max(20, Math.min(99, 100 - (lateWeight / Math.max(1, open.length)) * 40 - ageRatio * 22 - Math.min(14, open.length * 0.35) + (onTime - 0.7) * 20)))
-    return { key, ...d, score, open: open.length, overdue: overdue.length, onTime: Math.round(onTime * 100) }
+    // X5: with nothing closed yet there is no on-time rate, not 0% and not 100%
+    const onTime = closed.length ? closed.filter(q => q.closedAt - q.createdAt <= CATEGORIES[q.category].target * D).length / closed.length : null
+    const score = Math.round(Math.max(20, Math.min(99, 100 - (lateWeight / Math.max(1, open.length)) * 40 - ageRatio * 22 - Math.min(14, open.length * 0.35) + ((onTime ?? 0.7) - 0.7) * 20)))
+    return { key, ...d, score, open: open.length, overdue: overdue.length, closed: closed.length, onTime: onTime === null ? null : Math.round(onTime * 100) }
   })
   const total = domains.reduce((a, d) => a + d.open + 4, 0)
   const index = Math.round(domains.reduce((a, d) => a + d.score * (d.open + 4), 0) / total)
   const districts = DISTRICTS.map(dd => {
     const open = s.requests.filter(q => q.district === dd.id && isOpen(q))
     const wait = open.length ? open.reduce((a, q) => a + (s.now - q.createdAt) / D, 0) / open.length : 0
-    return { id: dd.id, name: dd.name, open: open.length, wait }
+    const by = {}; open.forEach(q => { by[q.category] = (by[q.category] || 0) + 1 })
+    const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0]
+    return { id: dd.id, name: dd.name, ll: dd.ll, open: open.length, wait, top: top ? CATEGORIES[top[0]].label : null, high: open.filter(q => priorityOf(q, s).level === 'high').length }
   })
   return { index, domains, districts }
 }
 export const STATUS_LABEL = { review: 'Needs a decision', new: 'Waiting for department', accepted: 'Accepted', scheduled: 'Scheduled', in_progress: 'Crew working', resolved: 'Fixed, awaiting confirmation', closed: 'Closed', merged: 'Merged' }
+
+// =====================================================================
+// The AI at work (outline A1–A6): small tasks it runs on its own, shown live
+// in the staff console, and commands a person gives it in plain words.
+// =====================================================================
+const D_ = 864e5
+export const AUTO = [
+  ['merge', 'Merge duplicate reports', 'Joins a new report to an open request of the same type within 60 m', 85],
+  ['route', 'Send new reports to a department', 'Opens a request and routes it when the type is clear', 80],
+  ['notify', 'Tell residents about changes', 'Texts reporters and followers at each step', null],
+  ['nudge', 'Chase late work', 'Reminds a department once, then puts it in the inbox', null],
+  ['dispatch', 'Book crews for low-priority work', 'Adds low-priority jobs to the crew with the most room', 90],
+]
+// manual minutes each kind of task used to take (for the "time saved" estimate)
+export const MANUAL_MIN = { merge: 3, route: 4, notify: 0.6, nudge: 5, dispatch: 6 }
+export function savedHours(st) { return ((st.merged || 0) * MANUAL_MIN.merge + (st.routed || 0) * MANUAL_MIN.route + (st.notified || 0) * MANUAL_MIN.notify + (st.nudges || 0) * MANUAL_MIN.nudge + (st.dispatched || 0) * MANUAL_MIN.dispatch) / 60 }
+export function setAuto(key, on, actor) {
+  update(s => {
+    s.rules.auto = { ...(s.rules.auto || {}), [key]: on }
+    const name = AUTO.find(a => a[0] === key)[1]
+    log(s, { actor, kind: 'rules', text: `${actor} turned ${on ? 'on' : 'off'} “${name}”`, why: on ? 'The AI does this on its own again.' : 'From now on these go to the inbox for a person.', tool: 'Rules' })
+  })
+}
+
+const RAND = n => Math.floor(Math.random() * n)
+const pickOne = a => a[RAND(a.length)]
+const QUIET = ['graffiti', 'trash', 'streetlight', 'sidewalk', 'dumping', 'park', 'vehicle']
+// One small task the AI does on its own. Returns the task so the UI can show it running.
+export function agentTick() {
+  const s = state
+  if (s.guided !== null && s.guided !== undefined) return
+  const auto = s.rules.auto || {}
+  const kinds = ['merge', 'notify', 'route', 'nudge', 'merge', 'notify', ...(auto.dispatch ? ['dispatch'] : [])]
+  const kind = kinds[(s.tickN || 0) % kinds.length]
+  const pool = s.requests.filter(q => isOpen(q) && !STORY.has(q.id) && q.category !== 'snow' && !s.following.includes(q.id) && q.status !== 'review')
+  let task
+  if (kind === 'merge') {
+    const q = pickOne(pool.filter(q => q.reports.length < 8)); if (!q) return
+    task = { kind, reqId: q.id, verb: auto.merge ? 'Merging a duplicate report into' : 'Checking a likely duplicate of', obj: `${q.id} · ${CATEGORIES[q.category].label.toLowerCase()}, ${q.address}`, steps: ['Read the report', 'Compare photo and place', auto.merge ? 'Merge and add a vote' : 'Hand it to a person'] }
+  } else if (kind === 'notify') {
+    const q = pickOne(pool.filter(q => ['scheduled', 'accepted'].includes(q.status) && q.reports.length >= 2)); if (!q) return
+    task = { kind, reqId: q.id, verb: `Writing an update to ${q.reports.length} residents on`, obj: `${q.id} · ${q.address}`, steps: ['Check the latest status', 'Draft in each resident’s language', 'Send by text and push'] }
+  } else if (kind === 'nudge') {
+    const q = pickOne(pool.filter(q => ['new', 'accepted'].includes(q.status) && (s.now - q.createdAt) > CATEGORIES[q.category].target * D_ * 0.6)); if (!q) return
+    task = { kind, reqId: q.id, verb: `Reminding ${DEPARTMENTS[q.dept].short} about`, obj: `${q.id} · due ${new Date(q.createdAt + CATEGORIES[q.category].target * D_).toLocaleDateString('en-US', { weekday: 'short' })}`, steps: ['Check the promise date', 'Find the supervisor', 'Send the reminder'] }
+  } else if (kind === 'route') {
+    const cat = pickOne(QUIET), st = pickOne(STREETS)
+    task = { kind, cat, street: st.id, verb: auto.route ? 'Routing a new report:' : 'Sorting a new report:', obj: `${CATEGORIES[cat].label.toLowerCase()} on ${st.name}`, steps: ['Read the report', 'Classify and locate', auto.route ? `Send to ${DEPARTMENTS[CATEGORIES[cat].dept].short}` : 'Ask a person to route it'] }
+  } else if (kind === 'dispatch') {
+    const q = pickOne(pool.filter(q => q.status === 'accepted' && priorityOf(q, s).level === 'low')); if (!q) return
+    task = { kind, reqId: q.id, verb: 'Adding to a crew route:', obj: `${q.id} · ${CATEGORIES[q.category].label.toLowerCase()}`, steps: ['Find the crew with room', 'Check the route', 'Book it for this week'] }
+  }
+  const id = `TK-${Date.now()}`
+  update(st => { st.tickN = (st.tickN || 0) + 1; st.tasks = [...(st.tasks || []).slice(-3), { ...task, id, p: 0, done: false }] }, { persist: false })
+  const prog = (p) => update(st => { const t = (st.tasks || []).find(x => x.id === id); if (t) t.p = p }, { persist: false })
+  setTimeout(() => prog(1), 1300)
+  setTimeout(() => prog(2), 2600)
+  setTimeout(() => finishTask(id, task), 3900)
+}
+function finishTask(id, task) {
+  update(s => {
+    const auto = s.rules.auto || {}
+    const t = (s.tasks || []).find(x => x.id === id); if (!t) return
+    const q = task.reqId && req(s, task.reqId)
+    const R = s.residents[RAND(30)]
+    if (task.kind === 'merge' && q && isOpen(q)) {
+      const rid = `RPT-${++s.seq}`
+      s.reports.push({ id: rid, reqId: auto.merge ? q.id : null, residentId: R.id, residentName: R.name, text: pickOne(TEXTS_SHORT[q.category] || ['Same problem as reported before']), channel: pickOne(['App', 'Phone (311)', 'Web']), at: s.now })
+      if (auto.merge) {
+        q.reports.push(rid); q.upvotes++
+        tl(q, s.now, `Report ${rid} from ${R.name} merged (photo match 0.9)`)
+        t.result = log(s, { kind: 'merge', text: `Merged a new report into ${q.id} (${CATEGORIES[q.category].label.toLowerCase()}, ${q.address})`, why: 'Same type, under 40 m away, matching photo. Added as a vote.', reqId: q.id, tool: '311 intake', split: { reqId: q.id, reports: [rid] } }).id
+        s.stats.merged++
+      } else {
+        const nid = `REQ-${++s.seq}`
+        s.reports[s.reports.length - 1].reqId = nid
+        s.requests.push({ ...structuredClone(q), id: nid, reports: [rid], upvotes: 1, timeline: [], status: 'review', reviewKind: 'merge', guess: q.id, alt: 'new', confidence: 0.88, reviewNote: `Auto-merge is off, so a person checks it. It looks like ${q.id}.`, createdAt: s.now, scheduledFor: undefined, crew: undefined, flags: [] })
+        t.result = log(s, { kind: 'review', text: `Asked a person to check ${nid} against ${q.id} (auto-merge is off)`, why: 'Merging is switched off in Rules.', reqId: nid }).id
+      }
+    } else if (task.kind === 'notify' && q) {
+      const n = q.reports.length
+      t.result = log(s, { kind: 'notify', text: `Sent an update to ${n} residents on ${q.id}: ${q.status === 'scheduled' ? 'crew booked' : 'accepted, crew to follow'}`, why: 'Residents hear about every change without calling 311.', reqId: q.id, tool: 'SMS / email' }).id
+      s.stats.notified += n
+    } else if (task.kind === 'nudge' && q) {
+      if (!q.flags.includes('nudged')) { q.flags.push('nudged'); q.nudgedAt = s.now }
+      t.result = log(s, { kind: 'nudge', text: `Reminded ${DEPARTMENTS[q.dept].short} about ${q.id} before its date`, why: `${CATEGORIES[q.category].target}-day promise, ${((s.now - q.createdAt) / D_).toFixed(1)} days open. First a reminder, then a person.`, reqId: q.id, tool: 'Work order system' }).id
+      s.stats.nudges++
+    } else if (task.kind === 'route') {
+      const A = addressOnStreet(task.street, Math.random())
+      const nid = `REQ-${++s.seq}`, rid = `RPT-${++s.seq}`, cat = CATEGORIES[task.cat]
+      s.reports.push({ id: rid, reqId: nid, residentId: R.id, residentName: R.name, text: pickOne(TEXTS_SHORT[task.cat] || ['Please fix this']), channel: 'App', at: s.now })
+      s.requests.push({ id: nid, category: task.cat, dept: cat.dept, street: task.street, address: A.address, x: Math.round(A.x), y: Math.round(A.y), district: A.district, status: auto.route ? 'new' : 'review', reviewKind: auto.route ? undefined : 'route', guess: cat.dept, alt: ALT_DEPT[cat.dept], confidence: 0.9, reviewNote: auto.route ? undefined : 'Auto-routing is off, so a person picks the department.', reports: [rid], upvotes: 1, downvotes: 0, createdAt: s.now, flags: [], timeline: [], override: null })
+      t.result = log(s, auto.route
+        ? { kind: 'route', text: `Opened ${nid} (${cat.label.toLowerCase()}) and sent it to ${DEPARTMENTS[cat.dept].short}`, why: `Clear type (90% sure). ${DEPARTMENTS[cat.dept].name} owns ${cat.label.toLowerCase()}.`, reqId: nid, tool: 'Work order system', unroute: nid }
+        : { kind: 'review', text: `Asked a person to route ${nid} (auto-routing is off)`, why: 'Routing is switched off in Rules.', reqId: nid }).id
+      if (auto.route) s.stats.routed++
+    } else if (task.kind === 'dispatch' && q && q.status === 'accepted') {
+      const crews = s.crews.filter(c => c.dept === q.dept)
+      const load = c => s.requests.filter(r => r.crew === c.id && ['scheduled', 'in_progress'].includes(r.status)).length
+      const c = [...crews].sort((a, b) => load(a) - load(b))[0]
+      if (c) {
+        const before = snap(s, [q.id])
+        q.status = 'scheduled'; q.crew = c.id; q.scheduledFor = s.now + 3 * D_
+        tl(q, s.now, `Booked ${c.name} for later this week (auto-dispatch)`)
+        t.result = log(s, { kind: 'schedule', text: `Booked ${c.name} on ${q.id} for later this week`, why: `Low priority, and ${c.name} has the fewest jobs (${load(c) - 1}).`, reqId: q.id, tool: 'Work order system', before }).id
+        s.stats.dispatched = (s.stats.dispatched || 0) + 1
+      }
+    }
+    t.done = true; t.p = 3
+  })
+  setTimeout(() => update(s => { s.tasks = (s.tasks || []).filter(x => x.id !== id) }, { persist: false }), 2600)
+}
+const TEXTS_SHORT = { pothole: ['Pothole getting bigger', 'Deep hole in the lane'], sidewalk: ['Lifted slab, tripping hazard'], streetlight: ['Light out on this block', 'Streetlight flickering'], trash: ['Pickup missed again'], dumping: ['Mattress dumped in the alley'], graffiti: ['New tags on the wall'], park: ['Bench broken'], vehicle: ['Car has not moved in weeks'], tree: ['Branch down'], flood: ['Drain blocked'], sign: ['Sign bent'] }
+
+// ---------- commands: a person tells the AI what to do (A5) ----------
+const nextMonday = now => { const d = new Date(now); const add = ((8 - d.getDay()) % 7) || 7; d.setDate(d.getDate() + add); d.setHours(9, 0, 0, 0); return d.getTime() }
+export const COMMANDS = [
+  { k: 'murray', text: 'Send an update to everyone who reported on Murray Ave', re: /murray|update|tell|message|text/i },
+  { k: 'defer', text: 'Move today’s low-priority potholes to next week', re: /low|defer|next week|postpone|move/i },
+  { k: 'accept', text: 'Accept every new request the AI is over 90% sure about', re: /accept|sure|90|confiden/i },
+  { k: 'summary', text: 'Summarize Squirrel Hill today', re: /summar|squirrel|situation|brief|overview/i },
+  { k: 'balance', text: 'Balance the load across Public Works crews', re: /balance|even|load|crews?/i },
+]
+export function matchCommand(t) { const x = (t || '').trim(); if (x.length < 4) return null; return COMMANDS.find(c => c.text.toLowerCase() === x.toLowerCase()) || COMMANDS.find(c => c.re.test(x)) || null }
+const pwLoad = (s, c) => s.requests.filter(r => r.crew === c.id && ['scheduled', 'in_progress'].includes(r.status)).length
+// What the AI would do, before anyone says yes: steps, what it touches, who hears.
+export function planCommand(k, s = state) {
+  if (k === 'murray') {
+    const qs = s.requests.filter(q => q.street === 'murray' && isOpen(q))
+    const people = qs.reduce((a, q) => a + q.reports.length, 0)
+    return { title: 'Update everyone on Murray Ave', touches: `${qs.length} open request${qs.length === 1 ? '' : 's'}`, notifies: people, undo: false,
+      steps: [`Find open requests on Murray Ave (${qs.length})`, `Collect the ${people} residents who reported or follow them`, 'Write one update per request with its status and date', 'Send by text and push, in each resident’s language'] }
+  }
+  if (k === 'defer') {
+    const qs = s.requests.filter(q => q.category === 'pothole' && ['new', 'accepted', 'scheduled'].includes(q.status) && !q.flags.includes('blocked') && priorityOf(q, s).level === 'low' && !STORY.has(q.id))
+    const people = qs.reduce((a, q) => a + q.reports.length, 0)
+    return { title: 'Move low-priority potholes to next week', touches: `${qs.length} pothole${qs.length === 1 ? '' : 's'}`, notifies: people, undo: true,
+      steps: [`Find low-priority potholes due this week (${qs.length})`, 'Check none is near a school, hospital or bus stop', `Rebook them for ${new Date(nextMonday(s.now)).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`, `Tell the ${people} residents the new date and why`] }
+  }
+  if (k === 'accept') {
+    const qs = s.requests.filter(q => q.status === 'new' && q.confidence >= 0.9)
+    return { title: 'Accept the requests the AI is sure about', touches: `${qs.length} request${qs.length === 1 ? '' : 's'}`, notifies: 0, undo: true,
+      steps: [`Find new requests at 90% confidence or more (${qs.length})`, 'Check each one’s department and type again', 'Accept them for their departments', 'Leave crew booking to each department'] }
+  }
+  if (k === 'summary') {
+    const qs = s.requests.filter(q => q.district === 'squirrelhill' && isOpen(q))
+    return { title: 'Summary: Squirrel Hill today', touches: `${qs.length} open requests`, notifies: 0, undo: false, readOnly: true,
+      steps: [`Read the ${qs.length} open requests in Squirrel Hill`, 'Group them by type and status', 'Check crews booked there today', 'Write a short summary'] }
+  }
+  if (k === 'balance') {
+    const crews = s.crews.filter(c => c.dept === 'publicworks')
+    const loads = crews.map(c => `${c.name.replace('Public Works ', '')} ${pwLoad(s, c)}`).join(', ')
+    return { title: 'Balance Public Works crews', touches: `${crews.length} crews (${loads})`, notifies: 0, undo: true,
+      steps: ['Count booked jobs per crew', 'Pick jobs that sit closer to a lighter crew', 'Move them, keeping in-progress work in place', 'Send each crew its new route'] }
+  }
+  return null
+}
+export function runCommand(k, actor) {
+  let out = null
+  update(s => {
+    const tag = `${actor} asked the AI`
+    if (k === 'murray') {
+      const qs = s.requests.filter(q => q.street === 'murray' && isOpen(q))
+      let n = 0
+      qs.forEach(q => { const e = etaOf(q, s); n += notifyResidents(s, q, `Update on ${q.id} (${q.address}): ${q.status === 'scheduled' ? `a crew is booked, ${e.text.toLowerCase()}` : q.status === 'in_progress' ? 'a crew is on site now' : `the city is on it. Estimated: ${e.text.toLowerCase()}`}.`) + q.reports.length - 1 })
+      s.stats.notified += n
+      const e = log(s, { kind: 'notify', text: `Sent updates to ${n} residents on ${qs.length} Murray Ave requests`, why: `${tag}: “Send an update to everyone who reported on Murray Ave”.`, tool: 'SMS / email', asked: actor })
+      out = { text: `Sent ${n} updates on ${qs.length} requests.`, auditId: e.id }
+    } else if (k === 'defer') {
+      const qs = s.requests.filter(q => q.category === 'pothole' && ['new', 'accepted', 'scheduled'].includes(q.status) && !q.flags.includes('blocked') && priorityOf(q, s).level === 'low' && !STORY.has(q.id))
+      const before = snap(s, qs.map(q => q.id)), when = nextMonday(s.now)
+      let n = 0
+      qs.forEach(q => { q.scheduledFor = when; if (q.status !== 'scheduled') q.status = q.status; tl(q, s.now, `Moved to next week by the AI (asked by ${actor})`); n += notifyResidents(s, q, `Update on ${q.id}: this pothole is low risk, so the repair moved to ${new Date(when).toLocaleDateString('en-US', { weekday: 'long' })} to make room for urgent ones.`) + q.reports.length - 1 })
+      const e = log(s, { kind: 'commit', text: `Moved ${qs.length} low-priority potholes to next week and told ${n} residents`, why: `${tag}. None is near a school, hospital or bus stop.`, before, asked: actor })
+      out = { text: `Moved ${qs.length} potholes, told ${n} residents.`, auditId: e.id }
+    } else if (k === 'accept') {
+      const qs = s.requests.filter(q => q.status === 'new' && q.confidence >= 0.9)
+      const before = snap(s, qs.map(q => q.id))
+      qs.forEach(q => { q.status = 'accepted'; tl(q, s.now, `Accepted by the AI for ${DEPARTMENTS[q.dept].short} (asked by ${actor})`) })
+      const e = log(s, { kind: 'accept', text: `Accepted ${qs.length} requests the AI was over 90% sure about`, why: `${tag}. Departments still book their own crews.`, before, asked: actor })
+      out = { text: `Accepted ${qs.length} requests.`, auditId: e.id }
+    } else if (k === 'summary') {
+      const qs = s.requests.filter(q => q.district === 'squirrelhill' && isOpen(q))
+      const by = {}; qs.forEach(q => { by[q.category] = (by[q.category] || 0) + 1 })
+      const top = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${n} ${CATEGORIES[c].label.toLowerCase()}`)
+      const high = qs.filter(q => priorityOf(q, s).level === 'high')
+      const today = qs.filter(q => q.scheduledFor && q.scheduledFor - s.now < D_ * 0.7)
+      const oldest = [...qs].sort((a, b) => a.createdAt - b.createdAt)[0]
+      out = { text: 'Summary ready.', summary: [
+        `${qs.length} open requests: ${top.join(', ')}.`,
+        `${high.length} high priority${high.length ? `, led by ${high[0].id} (${CATEGORIES[high[0].category].label.toLowerCase()}, ${high[0].address})` : ''}.`,
+        `${today.length} job${today.length === 1 ? '' : 's'} booked for today.`,
+        oldest ? `Oldest: ${oldest.id}, open ${((s.now - oldest.createdAt) / D_).toFixed(1)} days.` : '',
+      ].filter(Boolean) }
+      log(s, { kind: 'learn', text: 'Wrote a summary of Squirrel Hill for ' + actor, why: tag + '. Read only, nothing changed.', asked: actor })
+    } else if (k === 'balance') {
+      const crews = s.crews.filter(c => c.dept === 'publicworks')
+      const moved = []; const ids = new Set()
+      for (let i = 0; i < 6; i++) {
+        const sorted = [...crews].sort((a, b) => pwLoad(s, b) - pwLoad(s, a)); const hi = sorted[0], lo = sorted[sorted.length - 1]
+        if (pwLoad(s, hi) - pwLoad(s, lo) <= 1) break
+        const lastOn = s.requests.filter(r => r.crew === lo.id && ['scheduled', 'in_progress'].includes(r.status))
+        const anchor = lastOn[0] || { x: 500, y: 300 }
+        const job = s.requests.filter(r => r.crew === hi.id && r.status === 'scheduled' && !r.enRoute && !STORY.has(r.id)).sort((a, b) => Math.hypot(a.x - anchor.x, a.y - anchor.y) - Math.hypot(b.x - anchor.x, b.y - anchor.y))[0]
+        if (!job) break
+        ids.add(job.id); moved.push([job.id, hi.name, lo.name])
+      }
+      const before = snap(s, [...ids])
+      moved.forEach(([id, , to]) => { const q = req(s, id); q.crew = crews.find(c => c.name === to).id; tl(q, s.now, `Moved to ${to} to balance the day (asked by ${actor})`) })
+      const e = log(s, { kind: 'schedule', text: `Moved ${moved.length} job${moved.length === 1 ? '' : 's'} between Public Works crews to even out the day`, why: `${tag}. ${moved.map(m => `${m[0]}: ${m[1].replace('Public Works ', '')} → ${m[2].replace('Public Works ', '')}`).join('; ') || 'Loads were already even.'}`, before, asked: actor, tool: 'Crew app' })
+      out = { text: moved.length ? `Moved ${moved.length} jobs. About ${moved.length * 20} minutes less driving.` : 'Loads were already even.', auditId: e.id }
+    }
+  })
+  return out
+}
+
+// ---------- one source for owner and times (X1, X3) ----------
+// The department is only "the owner" once it is confirmed; before that it is a candidate.
+export function ownerOf(q) {
+  if (q.status === 'review' && q.reviewKind === 'route') return { confirmed: false, short: 'To confirm', text: `To confirm: ${DEPARTMENTS[q.guess].short} or ${DEPARTMENTS[q.alt].short}`, res: 'The city is confirming which team handles this' }
+  if (q.status === 'review') return { confirmed: false, short: 'To confirm', text: `${DEPARTMENTS[q.dept].short} (type to confirm)`, res: 'The city is confirming what kind of problem this is' }
+  return { confirmed: true, short: DEPARTMENTS[q.dept].short, text: DEPARTMENTS[q.dept].name, res: DEPARTMENTS[q.dept].name }
+}
+const fmtDay = t => new Date(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+const WORK_H = { pothole: 1.0, sidewalk: 3, sign: 1, signal: 2, streetlight: 1, vehicle: 1, leak: 4, flood: 2, sewer: 3, trash: 0.5, dumping: 1.5, graffiti: 2, tree: 2.5, park: 2, building: 2, heat: 1, noise: 0.5, rodent: 1.5, snow: 1 }
+// Three different times, never mixed: the city's promise, the live estimate, the crew's work.
+export function timesOf(q, s = state) {
+  const cat = CATEGORIES[q.category]
+  const due = q.createdAt + cat.target * D_
+  const done = ['resolved', 'closed'].includes(q.status)
+  const booked = !!q.scheduledFor && ['scheduled', 'in_progress'].includes(q.status)
+  const e = etaOf(q, s)
+  return {
+    due, dueText: fmtDay(due), late: !done && s.now > due, hoursLeft: (due - s.now) / 36e5,
+    booked, eta: e, etaText: done ? 'Fixed' : q.status === 'in_progress' ? 'Crew on site now' : booked ? `${e.text}${q.scheduledFor ? ` · ${fmtDay(q.scheduledFor)}` : ''}` : 'Not scheduled yet',
+    queueText: !booked && !done && q.status !== 'review' ? e.text.toLowerCase() : null,
+    work: WORK_H[q.category] || 1.5,
+  }
+}
+// X9: someone without permission asks for a change instead of facing a dead button.
+export function requestChange(what, actor, to = 'a handler') {
+  update(s => {
+    log(s, { actor, kind: 'send', text: `${actor} asked ${to} to ${what}`, why: 'Sent from a read-only view. The request waits in their inbox.' })
+    toast(s, `Sent to ${to}. You will see it in the activity log.`, 'ok')
+  })
+}
+// X19: staff ask residents for something the report is missing; residents get a "needs info" note.
+export function askForInfo(id, question, actor) {
+  update(s => {
+    const q = req(s, id)
+    q.needInfo = { question, at: s.now, by: actor }
+    tl(q, s.now, `${actor} asked residents: ${question}`, actor)
+    const n = notifyResidents(s, q, `Can you help with ${q.id}? ${question} Tap “Add information” in the app.`, actor)
+    log(s, { actor, kind: 'notify', text: `${actor} asked ${n + q.reports.length - 1} residents for more information on ${id}`, why: question, reqId: id, tool: 'SMS / email' })
+    s.inbox[0] && (s.inbox[0].kind = 'info')
+  })
+}
+// R10: a resident adds a photo or a line; the AI re-checks the priority.
+export function addInfo(id, text, photo) {
+  update(s => {
+    const q = req(s, id); const p0 = priorityOf(q, s).score
+    const rid = `RPT-${++s.seq}`
+    s.reports.push({ id: rid, reqId: q.id, residentId: s.priya, residentName: 'Priya Shah', text: text || 'Added a new photo', channel: 'App', at: s.now, photo, extra: true })
+    q.reports.push(rid); q.upvotes++
+    if (/bigger|worse|deeper|danger|kid|child|school|bike/i.test(text || '')) q.nearby = q.nearby || 'a reported hazard'
+    delete q.needInfo
+    const p1 = priorityOf(q, s).score
+    tl(q, s.now, `Priya Shah added ${photo ? 'a photo' : 'information'}: “${text || 'photo'}”`, 'Priya Shah')
+    log(s, { kind: 'priority', text: `Re-checked ${q.id} with Priya's new information: priority ${p1 > p0 ? `up from ${p0} to ${p1}` : `stays at ${p1}`}`, why: 'New details from a resident can change the safety risk and the community signal.', reqId: q.id })
+    s.inbox.unshift({ id: nextId(s, 'M'), at: s.now, reqId: q.id, text: `Thanks, Priya. I added that to ${q.id}. ${p1 > p0 ? 'It moved up the list.' : 'Its place in the queue stays the same.'}` })
+  })
+}
+// R10: after a fix, a resident rates it; the score feeds City health.
+export function rateFix(id, score, note) {
+  update(s => {
+    s.ratings = [...(s.ratings || []), { id, score, note, at: s.now }]
+    const q = req(s, id); tl(q, s.now, `Priya Shah rated the fix ${['', 'poor', 'okay', 'great'][score]}${note ? `: “${note}”` : ''}`, 'Priya Shah')
+    log(s, { actor: 'Priya Shah', kind: 'confirm', text: `Priya Shah rated the fix on ${id}: ${['', 'poor', 'okay', 'great'][score]}`, why: note || 'Rating from the resident app. It counts toward City health.', reqId: id })
+  })
+}
+// A7 / X14: move one booked job to another crew (from an AI suggestion), undoable.
+export function moveJob(id, crewId, actor, why = 'Accepted an AI suggestion.') {
+  update(s => {
+    const q = req(s, id); const before = snap(s, [id])
+    const from = s.crews.find(c => c.id === q.crew), to = s.crews.find(c => c.id === crewId)
+    q.crew = crewId
+    tl(q, s.now, `${actor} moved it from ${from?.name || 'no crew'} to ${to.name}`, actor)
+    log(s, { actor, kind: 'schedule', text: `${actor} moved ${id} from ${from?.name || 'no crew'} to ${to.name}`, why, reqId: id, before, tool: 'Crew app' })
+    toast(s, `${id} moved to ${to.name}. Both crews see it now.`, 'ok')
+  })
+}
+export function dispatchNote(text, actor, dept = 'publicworks') {
+  update(s => {
+    s.crews.filter(c => c.dept === dept).forEach(c => log(s, { actor, kind: 'send', text: `${actor}: ${text}`, why: `Message to ${c.name}.`, crew: c.id, tool: 'Crew app' }))
+    toast(s, `Sent to every ${DEPARTMENTS[dept].short} crew`, 'ok')
+  })
+}
+
+// X16: a crew closes a job with a structured outcome; each one tells residents something different.
+export const OUTCOMES = [
+  ['fixed', 'Fixed', 'Repaired for good'],
+  ['temp', 'Temporary fix', 'Made safe; a full repair follows'],
+  ['noissue', 'No problem found', 'Nothing to fix at this spot'],
+  ['dup', 'Same as another job', 'Already fixed under another request'],
+  ['noaccess', 'Could not get access', 'Blocked by a car, gate or crowd'],
+  ['other', 'Needs another department', 'Gas, water or power has to come first'],
+]
+export function crewFinish(id, outcome, note, actor = 'Tom Brennan (Public Works crew 2)', minutes) {
+  if (outcome === 'noaccess') return crewBlock(id, 'No access: a parked car or a gate blocked the spot', actor)
+  if (outcome === 'other') return crewBlock(id, 'Needs another department: gas line under the patch', actor)
+  update(s => {
+    moveClock(s, 50 * 60e3)
+    const q = req(s, id); const before = snap(s, [id])
+    q.status = 'resolved'; q.resolvedAt = s.now; q.afterPhoto = outcome !== 'noissue'; q.outcome = outcome; q.workMin = minutes
+    q.fixNote = note || (outcome === 'temp' ? 'Cold patch to make it safe; a full repair is booked for spring.' : outcome === 'noissue' ? 'Crew checked the spot and found nothing to fix.' : outcome === 'dup' ? 'Already fixed under another request at the same spot.' : 'Repaired and inspected on site.')
+    const crew = s.crews.find(c => c.on === id); if (crew) { crew.status = 'available'; delete crew.on }
+    const label = OUTCOMES.find(o => o[0] === outcome)[1]
+    tl(q, s.now, `${label}: ${q.fixNote}`, actor)
+    log(s, { actor, kind: 'resolve', text: `${actor} closed ${id}: ${label.toLowerCase()}`, why: q.fixNote, reqId: id, before, tool: 'Crew app' })
+    const msg = outcome === 'temp' ? `${id} at ${q.address} got a temporary fix today: it is safe now, and a full repair is booked for spring. Here is the crew's photo.`
+      : outcome === 'noissue' ? `A crew checked ${id} at ${q.address} and found no problem there. If you still see it, tap “Still a problem” and add a photo.`
+      : outcome === 'dup' ? `${id} at ${q.address} was the same problem as another request, which is now fixed. Does it look right to you?`
+      : `${id} at ${q.address} has been fixed. Here is the crew's photo. Does it look right to you? Tap "Yes, it's fixed" or "Still a problem".`
+    const n = notifyResidents(s, q, msg)
+    log(s, { kind: 'notify', text: `Told ${n + q.reports.length - 1} residents: ${label.toLowerCase()}`, why: 'Each outcome gets its own message, so residents know what really happened.', reqId: id, tool: 'SMS / email' })
+  })
+}
+// W11: the crew answers dispatch from the app.
+export function crewReply(crewId, text, actor) {
+  update(s => { log(s, { actor, kind: 'reply', text, why: 'Reply from the crew app.', crew: crewId, tool: 'Crew app' }) })
+}
+// W12 / A15: end of shift report.
+export function endShift(crewId, summary, actor) {
+  update(s => {
+    log(s, { actor, kind: 'resolve', text: `${actor} ended the shift and sent the day report`, why: summary, crew: crewId, tool: 'Crew app' })
+    toast(s, 'Shift report sent to Public Works. Good work today.', 'ok')
+  })
+}

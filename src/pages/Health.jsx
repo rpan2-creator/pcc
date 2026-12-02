@@ -1,7 +1,10 @@
-import { HeartPulse, Sparkles, TrendingUp, TrendingDown, MapPin, Wallet, Info, AlertTriangle, ArrowRight } from 'lucide-react'
+import { useState } from 'react'
+import { HeartPulse, Sparkles, TrendingUp, TrendingDown, MapPin, Wallet, Info, AlertTriangle, ArrowRight, X } from 'lucide-react'
 import { healthOf, isOpen, priorityOf } from '../store.js'
 import { CATEGORIES, DOMAINS, DEPARTMENTS, districtName } from '../data/city.js'
-import { HealthRing, healthColor, CatIcon, Num, AgentMark } from '../components/ui.jsx'
+import { HealthRing, healthColor, CatIcon, Num, AgentMark, Modal, ModalHead } from '../components/ui.jsx'
+import MapView from '../components/MapView.jsx'
+import { time, day } from '../format.js'
 import { openDrawer } from '../session.js'
 
 const D = 864e5
@@ -12,7 +15,16 @@ export const BUDGET = [
 ]
 const TREND = [69, 70, 68, 71, 72, 71, 73, 72, 74, 75, 76]
 
+const INFO = {
+  index: ['City health index', 'Each service area scores 0–100. The index is their average, weighted by how much work each has open (open requests + 4).', 'All open requests in the city, plus requests closed in the last 30 days', 'Live, from this week'],
+  onTime: ['On time', 'Closed requests whose fix came within the city’s promise ÷ all closed requests in that area.', 'Requests closed and confirmed in the last 30 days. Shown as “—” when nothing has closed yet, because 0% would be wrong.', 'Last 30 days'],
+  late: ['Late', 'Open requests past the date promised to residents. Ones already booked with a crew count a third.', 'Open requests in the area', 'Live'],
+  area: ['Area score', '100, minus points for late work and for how old open work is and how much is waiting, plus points for fixes delivered on time.', 'Open requests in the area, closed ones for the on-time part', 'Live'],
+}
+
 export default function Health({ s, head, part = 'overview' }) {
+  const [info, setInfo] = useState(null)
+  const [hood, setHood] = useState(null)
   const h = healthOf(s)
   const trend = [...TREND, h.index]
   const open = s.requests.filter(isOpen)
@@ -27,21 +39,24 @@ export default function Health({ s, head, part = 'overview' }) {
   return (
     <div className="page" style={{ maxWidth: 1400 }}>
       {head}
+      <div className="demo-mark">Demo data · simulated city · updated {day(s.now)} {time(s.now)}</div>
+      {info && <KpiInfo k={info} onClose={() => setInfo(null)} now={s.now} />}
 
       <div className="grid" style={{ gridTemplateColumns: '340px minmax(0, 1fr)', alignItems: 'stretch', marginBottom: 14 }}>
         <div className="card spot" style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
-          <HealthRing value={h.index} size={210} stroke={14} label="City health index" sub="out of 100" />
+          <button className="kpi-i" onClick={() => setInfo('index')} aria-label="How the city health index is calculated"><Info size={14} /></button>
+          <HealthRing value={h.index} size={210} stroke={14} label="City health index" sub="out of 100" brand />
           <div className="row small" style={{ gap: 6, color: h.index >= TREND[TREND.length - 1] ? 'var(--green)' : 'var(--red)', fontWeight: 650 }}>{h.index >= TREND[TREND.length - 1] ? <TrendingUp size={15} /> : <TrendingDown size={15} />}{h.index >= TREND[TREND.length - 1] ? '+' : ''}{h.index - TREND[TREND.length - 1]} since last week</div>
           <p className="tiny muted" style={{ textAlign: 'center', lineHeight: 1.5 }}>80+ healthy · 65–79 fair · 50–64 strained · below 50 failing</p>
         </div>
         <div className="card" style={{ padding: 20 }}>
           <div className="row" style={{ marginBottom: 6 }}><b>Last 12 weeks</b><span className="spacer" /><span className="tiny muted">weekly index; this week is live</span></div>
           <svg viewBox={`-12 -10 ${w + 40} ${hgt + 30}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-            <defs><linearGradient id="hg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--mint)" stopOpacity=".28" /><stop offset="1" stopColor="var(--mint)" stopOpacity="0" /></linearGradient></defs>
+            <defs><linearGradient id="hg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#EAAC65" stopOpacity=".3" /><stop offset="1" stopColor="#EAAC65" stopOpacity="0" /></linearGradient><linearGradient id="hl3" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".5" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient></defs>
             {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" /><text x={w + 4} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
             <path d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#hg)" />
-            <path d={path} fill="none" stroke="var(--mint)" strokeWidth="2.2" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 6px var(--mintglow))' }} />
-            <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="5" fill="var(--mint)"><animate attributeName="r" values="5;8;5" dur="2s" repeatCount="indefinite" /></circle>
+            <path d={path} fill="none" stroke="url(#hl3)" strokeWidth="2.6" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 6px rgba(240,140,100,.45))' }} />
+            <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="5" fill="#F07A62"><animate attributeName="r" values="5;8;5" dur="2s" repeatCount="indefinite" /></circle>
             {pts.map((p, i) => i % 2 === 1 && <text key={i} x={p[0]} y={hgt + 18} fontSize="10" fill="var(--tx3)" textAnchor="middle">W{i + 38}</text>)}
           </svg>
           <div className="callout" style={{ marginTop: 10 }}>
@@ -56,10 +71,10 @@ export default function Health({ s, head, part = 'overview' }) {
           const cats = Object.entries(CATEGORIES).filter(([, c]) => c.domain === d.key)
           return (
             <div key={d.key} className="card spot lift rowin" style={{ padding: 16, animationDelay: `${i * 50}ms` }}>
-              <div className="row" style={{ gap: 8 }}><b className="small" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={d.label}>{d.label}</b><b className="mono" style={{ fontSize: 22, color: healthColor(d.score), letterSpacing: '-.03em' }}><Num value={d.score} /></b></div>
+              <div className="row" style={{ gap: 8 }}><b className="small" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={d.label}>{d.label}</b><button className="kpi-l" onClick={() => setInfo('area')} title="How this score is made"><b className="mono" style={{ fontSize: 22, color: healthColor(d.score), letterSpacing: '-.03em' }}><Num value={d.score} /></b></button></div>
               <div className="hbar" style={{ margin: '12px 0' }}><i style={{ width: `${d.score}%`, background: healthColor(d.score) }} /></div>
-              <div className="tiny muted"><b style={{ color: 'var(--tx)' }}>{d.open}</b> open · <b style={{ color: d.overdue ? 'var(--red)' : 'var(--tx)' }}>{d.overdue}</b> late · <b style={{ color: 'var(--tx)' }}>{d.onTime}%</b> on time</div>
-              <div className="row" style={{ gap: 4, marginTop: 12, flexWrap: 'wrap' }}>{cats.map(([k]) => <span key={k} title={CATEGORIES[k].label}><CatIcon c={k} size={22} /></span>)}</div>
+              <div className="tiny muted"><b style={{ color: 'var(--tx)' }}>{d.open}</b> open · <button className="kpi-l" onClick={() => setInfo('late')}><b style={{ color: d.overdue ? 'var(--red)' : 'var(--tx)' }}>{d.overdue}</b> late</button> · <button className="kpi-l" onClick={() => setInfo('onTime')}><b style={{ color: 'var(--tx)' }}>{d.onTime === null ? '—' : `${d.onTime}%`}</b> on time</button></div>
+              <div className="row" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}>{cats.map(([k]) => <span key={k} title={CATEGORIES[k].label}><CatIcon c={k} size={30} /></span>)}</div>
             </div>
           )
         })}
@@ -69,6 +84,8 @@ export default function Health({ s, head, part = 'overview' }) {
           <p className="tiny dim" style={{ lineHeight: 1.5 }}>Each area starts at 100 and loses points for late requests, old open work and backlog size, and gains for fixes delivered on time. The city index weights areas by how much work is open.</p>
         </div>
       </div>
+
+      <HoodMap s={s} h={h} hood={hood} setHood={setHood} />
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' }}>
         <div className="card">
@@ -93,6 +110,56 @@ export default function Health({ s, head, part = 'overview' }) {
             </div>
           ))}
           <div className="tiny muted" style={{ padding: '10px 16px', borderTop: '1px solid var(--line)' }}><Sparkles size={11} style={{ verticalAlign: -1 }} /> Forecast: freezing nights this week usually add 15–20 new potholes. Public Works has 2 crews free.</div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// X5: every number can say how it was made.
+function KpiInfo({ k, onClose, now }) {
+  const [t, f, d, p] = INFO[k]
+  return (
+    <Modal onClose={onClose} width={480}>
+      <ModalHead icon={<span className="ni"><Info size={17} /></span>} title={`How “${t}” is calculated`} onClose={onClose} />
+      <div className="mb kpiinfo">
+        <div><small>Formula</small><p>{f}</p></div>
+        <div><small>Counted from</small><p>{d}</p></div>
+        <div><small>Period</small><p>{p}</p></div>
+        <div><small>Last updated</small><p>{day(now)} {time(now)} · recalculated after every change</p></div>
+      </div>
+    </Modal>
+  )
+}
+
+// MP5: fairness is a map question. Each neighbourhood is coloured by how long its open work waits.
+export const waitColor = (w, avg, gap) => w - avg > gap ? '#DB6851' : w > avg ? '#EAAC65' : '#9DB9C3'
+export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days waiting', height = 420 }) {
+  const avg = h.districts.reduce((a, d) => a + d.wait, 0) / h.districts.length
+  const hoods = h.districts.map(d => ({ id: d.id, ll: d.ll, color: waitColor(d.wait, avg, s.rules.equityGap), label: `${d.wait.toFixed(1)} d`, on: d.id === hood }))
+  const d = h.districts.find(x => x.id === hood)
+  return (
+    <div className="card hoodmap" style={{ marginBottom: 14 }}>
+      <div className="cardhead"><MapPin size={15} /><h3>{title}</h3><span className="sub">average age of open requests · click a neighborhood</span>
+        <span className="right hm-key"><span><i style={{ background: '#9DB9C3' }} />at or below average</span><span><i style={{ background: '#EAAC65' }} />above average</span><span><i style={{ background: '#DB6851' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
+      <div className="hm-body">
+        <div style={{ padding: 8, flex: 1, minWidth: 0 }}><MapView requests={[]} hoods={hoods} onHood={setHood} now={s.now} height={height} legend={false} /></div>
+        <div className="hm-side">
+          {d ? <>
+            <div className="tiny muted" style={{ fontWeight: 700 }}>Neighborhood</div>
+            <b className="hm-name">{d.name}</b>
+            <div className="hm-big" style={{ color: waitColor(d.wait, avg, s.rules.equityGap) }}>{d.wait.toFixed(1)}<small> days waiting</small></div>
+            <div className="hm-row"><span>Open requests</span><b>{d.open}</b></div>
+            <div className="hm-row"><span>High priority</span><b>{d.high}</b></div>
+            <div className="hm-row"><span>Most common</span><b>{d.top || '—'}</b></div>
+            <div className="hm-row"><span>City average</span><b>{avg.toFixed(1)} d</b></div>
+            <p className="tiny dim" style={{ marginTop: 10, lineHeight: 1.5 }}>{d.wait - avg > s.rules.equityGap ? `Waits ${(d.wait - avg).toFixed(1)} days longer than average, so the AI gives its requests an equity boost.` : 'Within the fairness gap set in Rules.'}</p>
+            <button className="btn sm" style={{ marginTop: 10 }} onClick={() => setHood(null)}><X size={13} />Clear</button>
+          </> : <>
+            <AgentMark size="sm" />
+            <p className="small dim" style={{ lineHeight: 1.55, marginTop: 8 }}>{h.districts.filter(x => x.wait - avg > s.rules.equityGap).map(x => x.name).join(' and ') || 'No neighborhood'} {h.districts.filter(x => x.wait - avg > s.rules.equityGap).length === 1 ? 'waits' : 'wait'} noticeably longer than the city average of {avg.toFixed(1)} days.</p>
+            <p className="tiny muted" style={{ marginTop: 10 }}>Pick a circle on the map to see a neighborhood.</p>
+          </>}
         </div>
       </div>
     </div>

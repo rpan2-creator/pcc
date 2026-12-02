@@ -79,3 +79,11 @@ export const DEPARTMENTS = {
   parks: { name: 'Parks & Forestry', short: 'Parks', crews: 2 },
   code: { name: 'Code Enforcement', short: 'Code Enforcement', crews: 2 },
 }
+
+// R5: the address nearest to a point on the map (for the draggable report pin)
+export function nearestAddress(ll) {
+  const [x, y] = fromLL(ll)
+  let best = null, bd = 1e9
+  for (const st of STREETS) st.addresses.forEach((a, i) => { const d = Math.hypot(a.x - x, a.y - y); if (d < bd) { bd = d; best = { street: st.id, t: (i + 0.5) / st.addresses.length, address: `${a.num} ${st.name}`, x: a.x, y: a.y, district: a.district, off: d * 4.2 } } })
+  return best
+}

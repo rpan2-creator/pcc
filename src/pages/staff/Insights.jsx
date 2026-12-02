@@ -4,7 +4,8 @@ import { CATEGORIES, DISTRICTS } from '../../data/city.js'
 import { AgentMark, CatIcon, Num } from '../../components/ui.jsx'
 import MapView from '../../components/MapView.jsx'
 import { openDrawer } from '../../session.js'
-import Health from '../Health.jsx'
+import Health, { HoodMap } from '../Health.jsx'
+import { useState } from 'react'
 import Head from './Head.jsx'
 
 const TABS = [['/ops/insights', 'Overview', HeartPulse], ['/ops/insights/equity', 'Equity', Scale], ['/ops/insights/repeat', 'Repeat problems', Repeat]]
@@ -18,6 +19,7 @@ export default function Insights({ sub }) {
 
 function Equity({ s }) {
   const h = healthOf(s)
+  const [hood, setHood] = useState(null)
   const avg = h.districts.reduce((a, d) => a + d.wait, 0) / h.districts.length
   const max = Math.max(...h.districts.map(d => d.wait))
   const rows = [...h.districts].sort((a, b) => b.wait - a.wait)
@@ -26,20 +28,21 @@ function Equity({ s }) {
   return (
     <div className="page wide">
       <Head title="Insights" sub="How long each neighborhood waits. Districts that wait longer get a priority boost." tabs={TABS} />
+      <div className="demo-mark">Demo data · simulated city</div>
       <div className="callout ai" style={{ marginBottom: 14 }}>
         <AgentMark size="sm" />
-        <span>{lag.length ? <><b>{lag.map(d => d.name).join(', ')}</b> wait{lag.length === 1 ? 's' : ''} more than {s.rules.equityGap.toFixed(1)} days longer than the city average of {avg.toFixed(1)} days, so {lag.length === 1 ? 'its' : 'their'} requests are boosted.</> : <>Every district is within {s.rules.equityGap.toFixed(1)} days of the city average ({avg.toFixed(1)} days).</>} The threshold is set in AI &amp; data → Rules.</span>
+        <span>{lag.length ? <><b>{lag.map(d => d.name).join(', ')}</b> wait{lag.length === 1 ? 's' : ''} more than {s.rules.equityGap.toFixed(1)} days longer than the city average of {avg.toFixed(1)} days, so {lag.length === 1 ? 'its' : 'their'} requests are boosted.</> : <>Every district is within {s.rules.equityGap.toFixed(1)} days of the city average ({avg.toFixed(1)} days).</>} The threshold is set in AI oversight → Rules.</span>
       </div>
-      <div className="grid two-col" style={{ '--a': '1fr' }}>
+      <div className="grid two-col eqgrid" style={{ '--a': '.8fr' }}>
         <div className="card">
           <div className="cardhead"><MapPin size={15} /><h3>Average days waiting, by neighborhood</h3><span className="sub">open requests now</span></div>
           <div style={{ padding: '10px 18px 16px' }}>
             {rows.map((d, i) => {
               const boosted = d.wait - avg > s.rules.equityGap
               return (
-                <div key={d.id} className="eqrow rowin" style={{ animationDelay: `${i * 25}ms` }}>
+                <div key={d.id} className={`eqrow rowin ${hood === d.id ? 'on' : ''}`} style={{ animationDelay: `${i * 25}ms`, cursor: 'pointer' }} onClick={() => setHood(d.id)}>
                   <span className="small" style={{ width: 128, fontWeight: 600 }}>{d.name}</span>
-                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'var(--amber)' : 'var(--tx2)' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
+                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'var(--staff)' : d.wait > avg ? 'var(--crew)' : 'var(--res)' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
                   <span className="mono small" style={{ width: 54, textAlign: 'right', fontWeight: 700 }}>{d.wait.toFixed(1)} d</span>
                   <span style={{ width: 70, textAlign: 'right' }}>{boosted ? <span className="pill warn" style={{ height: 20 }}>Boosted</span> : <span className="tiny muted">{d.open} open</span>}</span>
                 </div>
@@ -48,11 +51,7 @@ function Equity({ s }) {
             <div className="tiny muted row" style={{ gap: 6, marginTop: 10 }}><em className="avgline inline" />City average {avg.toFixed(1)} days</div>
           </div>
         </div>
-        <div className="card" style={{ overflow: 'hidden' }}>
-          <div className="cardhead"><h3>Open requests on the map</h3><span className="sub">neighborhood names show the historic wait index</span></div>
-          <div style={{ padding: 8 }}><MapView requests={open} now={s.now} height={560} onSelect={id => openDrawer(id)} labels /></div>
-          <div className="tiny muted" style={{ padding: '4px 16px 14px' }}><Info size={11} style={{ verticalAlign: -1 }} /> Historic wait index (0–100, illustrative): {DISTRICTS.slice().sort((a, b) => (EQUITY[b.id] || 0) - (EQUITY[a.id] || 0)).slice(0, 4).map(d => `${d.name} ${EQUITY[d.id]}`).join(' · ')}.</div>
-        </div>
+        <HoodMap s={s} h={h} hood={hood} setHood={setHood} title="Who waits longest, on the map" height={520} />
       </div>
     </div>
   )
@@ -72,6 +71,7 @@ function RepeatPage() {
   return (
     <div className="page wide">
       <Head title="Insights" sub="Places that keep coming back, and what a lasting fix would cost." tabs={TABS} />
+      <div className="demo-mark">Demo data · illustrative figures</div>
       <div className="kpis" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
         <div className="card kpi"><div className="l"><Landmark size={14} />Requests this year</div><div className="v"><Num value={6840} /></div><div className="d">across 19 kinds of problems</div></div>
         <div className="card kpi"><div className="l">Median days to fix</div><div className="v"><Num value={2.9} decimals={1} /></div><div className="d good">4.6 before the pilot</div></div>

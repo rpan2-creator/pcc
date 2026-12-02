@@ -19,9 +19,12 @@ export function Avatar({ role, size = 30 }) {
   const I = r.icon
   return <span className="avatar" style={{ width: size, height: size }}><I size={Math.round(size * 0.5)} strokeWidth={2} /></span>
 }
+// The AI's mark: one dot per app (red, amber, blue). The dots hop in turn while it works.
 export function AgentMark({ size = 'md', busy }) {
-  return <span className={`agentmark ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`}><Sparkles size={size === 'sm' ? 12 : 15} strokeWidth={2.4} /></span>
+  return <span className={`agentmark ${size === 'sm' ? 'sm' : ''} ${busy ? 'busy' : ''}`} aria-hidden="true"><i /><i /><i /></span>
 }
+// "Done by the AI" label: the same mark plus where it came from (4.4)
+export function AITag({ children = 'AI', busy }) { return <span className="aitag"><AgentMark size="sm" busy={busy} />{children}</span> }
 
 export const CAT_ICON = { pothole: Construction, sidewalk: Footprints, sign: Signpost, signal: TrafficCone, streetlight: LightbulbOff, vehicle: Car, leak: Droplets, flood: Waves, sewer: Toilet, trash: Trash2, dumping: PackageX, graffiti: SprayCan, tree: TreeDeciduous, park: Armchair, building: Building, heat: Thermometer, noise: Volume2, rodent: Rat, snow: Snowflake }
 export function CatIcon({ c, size = 34, radius }) {
@@ -52,7 +55,7 @@ export function stateKey(q) {
 export const SAY = {
   staff: { review: 'Needs a decision', new: 'To accept', accepted: 'Accepted · to assign', scheduled: 'Scheduled', en_route: 'Crew en route', in_progress: 'In progress', blocked: 'Blocked', resolved: 'Fixed · awaiting resident', closed: 'Closed', merged: 'Merged' },
   crew: { scheduled: 'Ready to go', en_route: 'On the way', in_progress: 'Working', blocked: 'Blocked', resolved: 'Done', closed: 'Done' },
-  res: { review: 'Received', new: 'Received', accepted: 'Received', scheduled: 'Scheduled', en_route: 'Crew on the way', in_progress: 'Being fixed', blocked: 'Rescheduled', resolved: 'Please confirm', closed: 'Resolved', merged: 'Merged' },
+  res: { review: 'Received · finding the team', new: 'Received', accepted: 'Accepted by the city', scheduled: 'Scheduled', en_route: 'Crew on the way', in_progress: 'Being fixed', blocked: 'Rescheduled', resolved: 'Please confirm', closed: 'Resolved', merged: 'Merged' },
 }
 export function resSay(q) {
   const k = stateKey(q)
@@ -66,7 +69,7 @@ export function Conf({ v }) {
   return <span className="conf" style={{ color: col }}><span className="ring" style={{ background: `conic-gradient(${col} ${pct * 3.6}deg, rgba(var(--ink), .1) 0)` }} />{pct}%</span>
 }
 
-const FEED_ICON = { merge: GitMerge, route: Route, notify: Bell, review: Flag, priority: ArrowUpRight, sync: RefreshCcw, escalate: ShieldAlert, storm: Snowflake, plan: MapIcon, proposal: Lightbulb, nudge: Bell, accept: UserCheck, schedule: CalendarCheck, start: Wrench, resolve: CheckCircle2, undo: Undo2, rules: SlidersHorizontal, fleet: Truck, approve: FileCheck2, reject: Ban, override: Hand, reroute: Route, unmerge: Split, learn: BrainCircuit, send: Send, confirm: BadgeCheck, reopen: RotateCw }
+const FEED_ICON = { merge: GitMerge, route: Route, notify: Bell, review: Flag, priority: ArrowUpRight, sync: RefreshCcw, escalate: ShieldAlert, storm: Snowflake, plan: MapIcon, proposal: Lightbulb, nudge: Bell, accept: UserCheck, schedule: CalendarCheck, start: Wrench, resolve: CheckCircle2, undo: Undo2, rules: SlidersHorizontal, fleet: Truck, approve: FileCheck2, reject: Ban, override: Hand, reroute: Route, unmerge: Split, learn: BrainCircuit, send: Send, confirm: BadgeCheck, reopen: RotateCw, reply: Send, commit: CalendarCheck }
 export function FeedIcon({ kind, size = 14 }) { const I = FEED_ICON[kind] || Sparkles; return <I size={size} strokeWidth={2} /> }
 
 export function Modal({ onClose, children, width }) {
@@ -119,7 +122,8 @@ export function Photo({ c, seed = 0, style, src, label }) {
   )
 }
 
-const WHO = q => ({ Resident: 'the resident', 'PCC agent': 'a city decision', Department: DEPARTMENTS[q.dept].short, Crew: `the ${DEPARTMENTS[q.dept].short} crew` })
+// X1/X2: while the owner is not confirmed, no stage names a department
+const WHO = q => { const d = q.status === 'review' ? 'the team to be confirmed' : DEPARTMENTS[q.dept].short; return { Resident: 'the resident', 'PCC agent': 'Operations to decide', Department: d, Crew: `the ${d} crew` } }
 export function Workflow({ q }) {
   const ix = STAGE_IX[q.status] ?? 0
   return (
@@ -130,7 +134,7 @@ export function Workflow({ q }) {
           <div key={st.key} className={`wf-st ${state}`} style={{ transitionDelay: `${i * 80}ms` }}>
             <span className="wf-dot">{state === 'done' ? <Check size={14} strokeWidth={3} /> : i + 1}</span>
             <b>{st.label}</b>
-            <span className="wf-who">{state === 'cur' ? `Waiting on ${WHO(q)[st.who]}` : st.who === 'PCC agent' ? 'AI' : st.who === 'Department' || st.who === 'Crew' ? DEPARTMENTS[q.dept].short : 'Resident'}</span>
+            <span className="wf-who">{state === 'cur' ? `Waiting on ${WHO(q)[st.who]}` : st.who === 'PCC agent' ? 'AI' : st.who === 'Department' || st.who === 'Crew' ? (q.status === 'review' ? 'To confirm' : DEPARTMENTS[q.dept].short) : 'Resident'}</span>
           </div>
         )
       })}
@@ -153,35 +157,39 @@ export function nextStepOf(q) {
   }
 }
 
+// M8: numbers roll to their new value with a thin line of light under them while they move.
 export function Num({ value, decimals = 0, duration = 900 }) {
   const [shown, setShown] = useState(value)
+  const [rolling, setRolling] = useState(false)
   const from = useRef(value)
   useEffect(() => {
     const start = performance.now(), a = from.current, b = value
     if (a === b) return
     let raf
+    setRolling(true)
     const tick = t => {
       const k = Math.max(0, Math.min(1, (t - start) / duration))
       const e = 1 - Math.pow(1 - k, 3)
       setShown(a + (b - a) * e)
-      if (k < 1) raf = requestAnimationFrame(tick); else from.current = b
+      if (k < 1) raf = requestAnimationFrame(tick); else { from.current = b; setRolling(false) }
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); from.current = b }
   }, [value])
-  return <>{Number(shown).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</>
+  return <span className={`num ${rolling ? 'rolling' : ''}`}>{Number(shown).toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}</span>
 }
 
 export const healthColor = v => v >= 65 ? 'var(--tx)' : v >= 50 ? 'var(--amber)' : 'var(--red)'
-export function HealthRing({ value, size = 160, stroke = 12, label = 'City health', sub }) {
+export function HealthRing({ value, size = 160, stroke = 12, label = 'City health', sub, brand }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r
   const [v, setV] = useState(0)
   useEffect(() => { const t = setTimeout(() => setV(value), 60); return () => clearTimeout(t) }, [value])
   return (
     <div className="ring-wrap" style={{ width: size, height: size }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+        <defs><linearGradient id={`hr${size}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".55" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient></defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(var(--ink), .08)" strokeWidth={stroke} />
-        <circle className="ringarc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={healthColor(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} />
+        <circle className="ringarc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={brand || value >= 65 ? `url(#hr${size})` : healthColor(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} style={{ filter: 'drop-shadow(0 0 8px rgba(240,150,100,.35))' }} />
       </svg>
       <div className="rv"><b style={{ fontSize: size * 0.24 }}><Num value={value} /></b><span>{label}</span>{sub && <span style={{ display: 'block' }}>{sub}</span>}</div>
     </div>

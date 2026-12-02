@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronRight, MapPin, Users, ThumbsUp, Clock3, Split, Send, Route as RouteIcon, CalendarCheck, Wrench, CheckCircle2, UserCheck, Info, Pencil, ArrowRight, Smartphone, HardHat, Building2, MessageSquare, Hourglass, Inbox } from 'lucide-react'
-import { useStore, priorityOf, etaOf, accept, schedule, resolve, reroute, unmerge, overridePriority, editMessageAndSend, decideReview } from '../store.js'
+import { useStore, priorityOf, etaOf, accept, schedule, resolve, reroute, unmerge, overridePriority, editMessageAndSend, decideReview, ownerOf, timesOf, askForInfo } from '../store.js'
 import { EXTRA } from '../data/photos.js'
 import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { Priority, Status, Conf, WhyModal, Photo, AgentMark, LEVEL, Modal, ModalHead, Workflow, CatIcon, nextStepOf, resSay } from '../components/ui.jsx'
@@ -10,7 +10,6 @@ import { Link, navigate } from '../router.jsx'
 import { ago, dayTime } from '../format.js'
 
 export const FIXNOTE = { pothole: 'Cut out the damaged area, filled and compacted hot asphalt.', streetlight: 'Replaced the LED head and photocell; tested at dusk.', signal: 'Replaced the controller board; timing checked.', tree: 'Removed the fallen limb and cleared the sidewalk.', leak: 'Repaired the service line and restored pressure.', trash: 'Collected the missed pickup and logged the route gap.', dumping: 'Removed the dumped items; added the alley to patrols.', graffiti: 'Removed paint and applied anti-graffiti coating.', sidewalk: 'Ground down the lifted slab edge and marked it for replacement.', flood: 'Cleared the storm drain inlet.', heat: 'Inspector confirmed heat restored; landlord cited.' }
-export const RES_STATUS = { review: 'Received', new: 'Received', accepted: 'Accepted by the city', scheduled: 'Crew scheduled', in_progress: 'Crew working', resolved: 'Fixed? Please confirm', closed: 'Fixed', merged: 'Merged' }
 
 // Who did each thing: resident, AI, city staff or field crew.
 const laneOf = who => {
@@ -39,6 +38,8 @@ export default function RequestDetail({ id }) {
   const [why, setWhy] = useState(false)
   const [rr, setRR] = useState(false)
   const [edit, setEdit] = useState(false)
+  const [ask, setAsk] = useState(false)
+  const [moreRes, setMoreRes] = useState(false)
   if (!q) return <div className="page"><div className="card empty">Request {id} was not found. It may have been merged into another request.</div></div>
   const p = priorityOf(q, s)
   const eta = etaOf(q, s)
@@ -48,7 +49,12 @@ export default function RequestDetail({ id }) {
   const actor = m.name
   const crew = s.crews.find(c => c.id === q.crew)
   const ns = nextStepOf(q)
-  const loop = loopOf(q, s)
+  const loop0 = loopOf(q, s)
+  // S9: many residents reporting the same thing reads as one line until expanded
+  const resIx = loop0.map((it, i) => it.lane === 'res' && /reported it/.test(it.text) ? i : -1).filter(i => i >= 0)
+  const hidden = moreRes ? new Set() : new Set(resIx.slice(1))
+  const loop = loop0.flatMap((it, i) => hidden.has(i) ? (i === resIx[1] ? [{ fold: true, n: resIx.length - 1, at: it.at }] : []) : [it])
+  const own = ownerOf(q), tm = timesOf(q, s)
   const lastMsg = (s.inbox || []).find(m => m.reqId === q.id)
   const draft = q.status === 'scheduled'
     ? `Update on ${q.id}: a ${DEPARTMENTS[q.dept].short} crew is scheduled ${eta.text.toLowerCase()}. Thanks to everyone who reported it.`
@@ -85,7 +91,7 @@ export default function RequestDetail({ id }) {
             <span><Users size={14} />{q.reports.length} report{q.reports.length === 1 ? '' : 's'}</span>
             <span><ThumbsUp size={14} />{q.upvotes} votes</span>
             <span><Clock3 size={14} />opened {ago(q.createdAt, s.now)}</span>
-            <span><Building2 size={14} />{DEPARTMENTS[q.dept].name}</span>
+            <span className={own.confirmed ? '' : 'tbc'}><Building2 size={14} />{own.text}</span>
             {crew && <span><HardHat size={14} />{crew.name} · {crew.lead}</span>}
           </div>
         </div>
@@ -93,9 +99,11 @@ export default function RequestDetail({ id }) {
           <div className="tiny muted" style={{ fontWeight: 650 }}>Priority</div>
           <div style={{ marginTop: 6 }}><Priority p={p} /></div>
           <button className="btn sm ghost" style={{ marginTop: 6, marginLeft: -10 }} onClick={() => setWhy(true)}><Info size={13} />Why this priority</button>
-          <div className="tiny muted" style={{ fontWeight: 650, marginTop: 12 }}>Residents are told</div>
-          <b style={{ fontSize: 17, letterSpacing: '-.01em' }}>{q.status === 'closed' ? 'Fixed' : eta.text}</b>
-          <div className="tiny muted" style={{ marginTop: 2 }}>Promised within {cat.target} day{cat.target === 1 ? '' : 's'}{q.promiseMoved ? ` (+${q.promiseMoved} d, residents told)` : ''}</div>
+          <div className="rq-times">
+            <div><small>City promise</small><b className={tm.late ? 'late' : ''}>{q.status === 'closed' ? 'Met' : `${tm.late ? 'Late · was ' : 'By '}${tm.dueText}`}</b><span>{cat.target}-day target{q.promiseMoved ? ` (+${q.promiseMoved} d, residents told)` : ''}</span></div>
+            <div><small>Crew date</small><b>{q.status === 'closed' ? 'Done' : tm.etaText}</b>{tm.queueText && <span>Queue estimate: {tm.queueText}</span>}</div>
+            <div><small>Work on site</small><b>About {tm.work} h</b><span>Typical for this type</span></div>
+          </div>
         </div>
       </div>
 
@@ -115,6 +123,7 @@ export default function RequestDetail({ id }) {
             <div className="lanes"><span className="res"><Smartphone size={12} />Resident</span><span className="ai"><AgentMark size="sm" />PCC agent</span><span className="city"><Building2 size={12} />City staff</span><span className="crew"><HardHat size={12} />Field crew</span></div>
             <div className="loop" style={{ padding: '4px 18px 12px' }}>
               {loop.map((it, i) => {
+                if (it.fold) return <button key="fold" className="loop-it fold" onClick={() => setMoreRes(true)}><span className="loop-ic"><Users size={14} /></span><div><b>{it.n} more resident{it.n === 1 ? '' : 's'} reported the same problem</b><div className="who">Merged by the AI · show all</div></div><time>{dayTime(it.at)}</time></button>
                 const L = LANE[it.lane]
                 return (
                   <div key={i} className={`loop-it ${it.lane}`} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
@@ -134,12 +143,12 @@ export default function RequestDetail({ id }) {
               <p style={{ fontSize: 14, lineHeight: 1.6 }}>
                 {q.reports.length > 1 ? `${q.reports.length} residents reported the same ${cat.label.toLowerCase()} at ${q.address} between ${dayTime(reps[reps.length - 1].at)} and ${dayTime(reps[0].at)}, so they were merged into one request. ` : `One resident reported a ${cat.label.toLowerCase()} at ${q.address}. `}
                 {q.nearby ? `It is next to ${q.nearby}, which raises the safety risk. ` : ''}
-                {DEPARTMENTS[q.dept].name} owns this type of problem. {eta.reason}
+                {own.confirmed ? <>{DEPARTMENTS[q.dept].name} owns this type of problem. {tm.booked ? eta.reason : `Not scheduled yet; in the queue it would take ${eta.text.toLowerCase()}.`}</> : <>The owner is not confirmed yet. {q.reviewNote} Residents see “{own.res}” until a person decides.</>}
               </p>
               <div className="chips" style={{ marginTop: 14 }}>
-                <span className="chip">{DEPARTMENTS[q.dept].name}</span>
-                <span className="chip">City target: {cat.target} day{cat.target === 1 ? '' : 's'}</span>
-                <span className="chip">Estimate: {eta.text}</span>
+                {own.confirmed ? <span className="chip">{DEPARTMENTS[q.dept].name}</span> : <span className="chip tbc">Candidates: {DEPARTMENTS[q.guess]?.short || DEPARTMENTS[q.dept].short} / {DEPARTMENTS[q.alt]?.short || 'another team'}</span>}
+                <span className="chip">City promise: by {tm.dueText}</span>
+                <span className="chip">Crew date: {tm.etaText}</span>
               </div>
             </div>
           </div>
@@ -174,7 +183,11 @@ export default function RequestDetail({ id }) {
                 {lastMsg && <div className="msg"><MessageSquare size={12} />{lastMsg.text}</div>}
               </div>
               <div className="tiny muted" style={{ marginTop: 10 }}>{q.reports.length} reporter{q.reports.length === 1 ? '' : 's'}{s.following.includes(q.id) ? ' and followers' : ''} get every change by text or push. Nobody has to call to ask.</div>
-              <button className="btn sm" style={{ marginTop: 12 }} {...lock('message')} onClick={() => setEdit(draft)}><Pencil size={13} />Edit and send an update</button>
+              <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+                <button className="btn sm" {...lock('message')} onClick={() => setEdit(draft)}><Pencil size={13} />Edit and send an update</button>
+                {isOpenQ(q) && <button className="btn sm" {...lock('message')} onClick={() => setAsk(true)}><MessageSquare size={13} />Ask for more information</button>}
+              </div>
+              {q.needInfo && <div className="tiny" style={{ marginTop: 8, color: 'var(--amber)', fontWeight: 650 }}>Waiting for residents: {q.needInfo.question}</div>}
             </div>
           </div>
 
@@ -197,6 +210,7 @@ export default function RequestDetail({ id }) {
       </div>
 
       {why && <WhyModal q={q} p={p} onClose={() => setWhy(false)} />}
+      {ask && <AskInfo q={q} onClose={() => setAsk(false)} actor={actor} />}
       {rr && <RerouteModal q={q} onClose={() => setRR(false)} actor={actor} />}
       {edit !== false && (
         <Modal onClose={() => setEdit(false)}>
@@ -206,6 +220,22 @@ export default function RequestDetail({ id }) {
         </Modal>
       )}
     </div>
+  )
+}
+
+const isOpenQ = q => ['review', 'new', 'accepted', 'scheduled', 'in_progress'].includes(q.status)
+function AskInfo({ q, onClose, actor }) {
+  const opts = ['Is it in the driving lane, the bike lane or on the sidewalk?', 'Can you send a photo from closer?', 'Is anything blocked or anyone hurt?']
+  const [t, setT] = useState(opts[0])
+  return (
+    <Modal onClose={onClose}>
+      <ModalHead icon={<AgentMark />} title="Ask residents for more information" sub={`Goes to the ${q.reports.length} people who reported ${q.id}. Their answers are added to the request and the AI re-checks the priority.`} onClose={onClose} />
+      <div className="mb col" style={{ gap: 10 }}>
+        <div className="chips">{opts.map(x => <button key={x} className={`chip ${t === x ? 'on' : ''}`} onClick={() => setT(x)}>{x}</button>)}</div>
+        <textarea className="textarea" value={t} onChange={e => setT(e.target.value)} style={{ minHeight: 80 }} />
+      </div>
+      <div className="mf"><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" disabled={!t.trim()} onClick={() => { askForInfo(q.id, t.trim(), actor); onClose() }}><Send size={14} />Send to residents</button></div>
+    </Modal>
   )
 }
 
