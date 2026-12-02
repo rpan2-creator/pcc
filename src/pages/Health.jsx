@@ -126,7 +126,7 @@ function KpiInfo({ k, onClose, now }) {
 }
 
 // MP5: fairness is a map question. Each neighbourhood is coloured by how long its open work waits.
-export const waitColor = (w, avg, gap) => w - avg > gap ? '#DB6851' : w > avg ? '#EAAC65' : '#9DB9C3'
+export const waitColor = (w, avg, gap) => w - avg > gap ? '#DB6851' : w > avg ? '#E9A496' : '#B7B3AD'
 export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days waiting', height = 420 }) {
   const avg = h.districts.reduce((a, d) => a + d.wait, 0) / h.districts.length
   const hoods = h.districts.map(d => ({ id: d.id, ll: d.ll, color: waitColor(d.wait, avg, s.rules.equityGap), label: `${d.wait.toFixed(1)} d`, on: d.id === hood }))
@@ -134,7 +134,7 @@ export function HoodMap({ s, h, hood, setHood, title = 'Neighborhoods by days wa
   return (
     <div className="card hoodmap" style={{ marginBottom: 14 }}>
       <div className="cardhead"><MapPin size={15} /><h3>{title}</h3><span className="sub">average age of open requests · click a neighborhood</span>
-        <span className="right hm-key"><span><i style={{ background: '#9DB9C3' }} />at or below average</span><span><i style={{ background: '#EAAC65' }} />above average</span><span><i style={{ background: '#DB6851' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
+        <span className="right hm-key"><span><i style={{ background: '#B7B3AD' }} />at or below average</span><span><i style={{ background: '#E9A496' }} />above average</span><span><i style={{ background: '#DB6851' }} />over {s.rules.equityGap.toFixed(1)} d above · boosted</span></span></div>
       <div className="hm-body">
         <div style={{ padding: 8, flex: 1, minWidth: 0 }}><MapView requests={[]} hoods={hoods} onHood={setHood} now={s.now} height={height} legend={false} /></div>
         <div className="hm-side">
@@ -171,8 +171,8 @@ function Trend({ trend }) {
   return (
     <svg className="trend" viewBox={`-12 -14 ${w + 40} ${hgt + 34}`} onMouseMove={move} onMouseLeave={() => setHov(null)}>
       <defs>
-        <linearGradient id="tg-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#EAAC65" stopOpacity=".22" /><stop offset="1" stopColor="#EAAC65" stopOpacity="0" /></linearGradient>
-        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".55" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient>
+        <linearGradient id="tg-a" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#F07A62" stopOpacity=".16" /><stop offset="1" stopColor="#F07A62" stopOpacity="0" /></linearGradient>
+        <linearGradient id="tg-l" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".3" /><stop offset=".6" stopColor="#F07A62" stopOpacity=".6" /><stop offset="1" stopColor="#F07A62" stopOpacity="1" /></linearGradient>
       </defs>
       {[min + 10, max - 10].filter((v, i, a) => a.indexOf(v) === i && v > min && v < max).map(v => <g key={v}><line x1="0" x2={w} y1={hgt - ((v - min) / (max - min)) * hgt} y2={hgt - ((v - min) / (max - min)) * hgt} stroke="rgba(var(--ink), .07)" strokeDasharray="3 4" /><text x={w + 6} y={hgt - ((v - min) / (max - min)) * hgt + 4} fontSize="10" fill="var(--tx3)">{v}</text></g>)}
       <path className="tr-area" d={`${path} L ${w} ${hgt} L 0 ${hgt} Z`} fill="url(#tg-a)" />

@@ -42,9 +42,9 @@ function Equity({ s }) {
               return (
                 <div key={d.id} className={`eqrow rowin ${hood === d.id ? 'on' : ''}`} style={{ animationDelay: `${i * 25}ms`, cursor: 'pointer' }} onClick={() => setHood(d.id)}>
                   <span className="small" style={{ width: 128, fontWeight: 600 }}>{d.name}</span>
-                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'var(--staff)' : d.wait > avg ? 'var(--crew)' : 'var(--res)' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
+                  <span className="hbar" style={{ flex: 1, position: 'relative' }}><i style={{ width: `${(d.wait / max) * 100}%`, background: boosted ? 'rgba(var(--staff-rgb), .9)' : d.wait > avg ? 'rgba(var(--staff-rgb), .45)' : 'rgba(var(--ink), .22)' }} /><em className="avgline" style={{ left: `${(avg / max) * 100}%` }} /></span>
                   <span className="mono small" style={{ width: 54, textAlign: 'right', fontWeight: 700 }}>{d.wait.toFixed(1)} d</span>
-                  <span style={{ width: 70, textAlign: 'right' }}>{boosted ? <span className="pill warn" style={{ height: 20 }}>Boosted</span> : <span className="tiny muted">{d.open} open</span>}</span>
+                  <span style={{ width: 70, textAlign: 'right' }}>{boosted ? <span className="pill" style={{ height: 20, color: "var(--staff)", background: "rgba(var(--staff-rgb), .14)" }}>Boosted</span> : <span className="tiny muted">{d.open} open</span>}</span>
                 </div>
               )
             })}
@@ -89,7 +89,7 @@ function RepeatPage() {
                 <p className="small dim" style={{ marginTop: 3 }}>{note}</p>
                 <div className="fixsug"><Sparkles size={12} /><b>{fix}</b><span className="mono">{cost}</span><span className="tiny muted">{vs}</span></div>
               </div>
-              <div style={{ textAlign: 'right' }}><b className="mono" style={{ fontSize: 22, color: 'var(--amber)' }}>{n}×</b><div className="tiny muted">this year</div></div>
+              <div style={{ textAlign: 'right' }}><b className="mono" style={{ fontSize: 22, color: "var(--staff)" }}>{n}×</b><div className="tiny muted">this year</div></div>
             </div>
           ))}
         </div>

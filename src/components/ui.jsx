@@ -188,9 +188,9 @@ export function HealthRing({ value, size = 160, stroke = 12, label = 'City healt
   return (
     <div className="ring-wrap" style={{ width: size, height: size }}>
       <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-        <defs><linearGradient id={`hr${size}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#9DB9C3" /><stop offset=".55" stopColor="#EAAC65" /><stop offset="1" stopColor="#F07A62" /></linearGradient></defs>
+        <defs><linearGradient id={`hr${size}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#F07A62" stopOpacity=".18" /><stop offset=".6" stopColor="#F07A62" stopOpacity=".55" /><stop offset="1" stopColor="#F07A62" stopOpacity=".95" /></linearGradient></defs>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(var(--ink), .08)" strokeWidth={stroke} />
-        <circle className="ringarc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={brand || value >= 65 ? `url(#hr${size})` : healthColor(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} style={{ filter: 'drop-shadow(0 0 8px rgba(240,150,100,.35))' }} />
+        <circle className="ringarc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={brand || value >= 65 ? `url(#hr${size})` : healthColor(value)} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - v / 100)} style={{ filter: 'drop-shadow(0 0 8px rgba(240,122,98,.28))' }} />
       </svg>
       <div className="rv"><b style={{ fontSize: size * 0.24 }}><Num value={value} /></b><span>{label}</span>{sub && <span style={{ display: 'block' }}>{sub}</span>}</div>
     </div>
