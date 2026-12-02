@@ -1,0 +1,22 @@
+name: Fetch map tiles
+on:
+  push:
+    branches: [tiles-fetch]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download OpenFreeMap tiles for Pittsburgh
+        run: python3 fetch.py
+      - name: Commit to the tiles branch
+        run: |
+          cd out
+          git init -q -b tiles
+          git config user.name "Richard Pan"
+          git config user.email "rpan2-creator@users.noreply.github.com"
+          git add -A
+          git commit -qm "Offline map tiles for the demo recording (OpenStreetMap data via OpenFreeMap)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" tiles
