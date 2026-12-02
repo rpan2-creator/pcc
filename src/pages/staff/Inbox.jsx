@@ -47,7 +47,7 @@ export default function Inbox() {
       <div className="card hl brief2">
         <AgentMark busy={!!s.running} />
         <div className="b2-t">
-          <b>The AI has handled <Num value={handled} /> requests since 7 AM. {items.length ? <>{items.length} need{items.length === 1 ? 's' : ''} you.</> : 'Nothing needs you.'}</b>
+          <b>Since 7 AM the AI has sorted <Num value={handled} /> reports. {items.length ? <>{items.length} need{items.length === 1 ? 's' : ''} you.</> : 'Nothing needs you.'}</b>
           <div className="b2-n">
             {[[Layers, s.stats.merged, 'duplicates merged', 'merge'], [Route, s.stats.routed, 'routed', 'route'], [BellRing, s.stats.notified, 'residents told', 'notify'], [Hourglass, s.stats.nudges, 'late jobs chased', 'nudge']].map(([I, n, l, f]) => (
               <Link key={f} to={`/ops/agent?f=${f}`}><I size={14} /><b><Num value={n} /></b><span>{l}</span></Link>

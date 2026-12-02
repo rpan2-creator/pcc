@@ -83,7 +83,7 @@ export function inboxItems(s, x = st) {
   scoped.forEach(q => {
     const p = priorityOf(q, s)
     const base = { id: q.id, q, p }
-    if (q.status === 'review') out.push({ ...base, kind: 'decide', rank: 300 + (1 - q.confidence) * 100 })
+    if (q.status === 'review') out.push({ ...base, kind: 'decide', rank: 220 + p.score })
     else if (q.flags.includes('blocked') && q.status === 'scheduled') out.push({ ...base, kind: 'blocked', rank: 420 })
     else if (isOverdue(q, s)) out.push({ ...base, kind: 'overdue', rank: 400 - Math.max(-24, hoursLeft(q, s)) })
     else if (q.category !== 'snow' && q.status === 'new' && p.level === 'high') out.push({ ...base, kind: 'accept', rank: 200 + p.score })

@@ -52,7 +52,7 @@ export default function Resident({ sub, id }) {
       <div className="feat3">
         <div><span><Camera size={18} /></span><b>Photo + one sentence</b><small>AI picks the type</small></div>
         <div><span><ChevronUp size={18} /></span><b>Vote, don't repeat</b><small>Duplicates merge</small></div>
-        <div><span><BellRing size={18} /></span><b>Real time estimates</b><small>Text at every step</small></div>
+        <div><span><BellRing size={18} /></span><b>Updates when it matters</b><small>Booked, on the way, fixed</small></div>
       </div>
     </>
   )

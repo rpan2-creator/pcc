@@ -100,7 +100,7 @@ export function makeSeed() {
       const res = residents[(k * 5 + id.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % residents.length]
       const rid = `RPT-${rptN++}`
       ids.push(rid)
-      reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: t, channel: k % 3 === 2 ? 'Phone (311)' : 'App', at: o.createdAt + k * 5 * H })
+      reports.push({ id: rid, reqId: id, residentId: res.id, residentName: res.name, text: t, channel: k % 3 === 2 ? 'Phone (311)' : 'App', at: o.createdAt + k * Math.min(5 * H, (now - o.createdAt) / Math.max(1, (o.reps || []).length)) })
     })
     const A = addressOnStreet(o.street, o.t)
     const req = { flags: [], timeline: [], override: null, confidence: 0.93, upvotes: 0, downvotes: 0, address: A.address, ...o, x: Math.round(A.x), y: Math.round(A.y), district: A.district, reports: ids, dept: CATEGORIES[o.category].dept }
@@ -158,7 +158,10 @@ export function makeSeed() {
   // booked work belongs to a crew, so each crew's app has today's jobs
   { const byDept = {}; crews.forEach(c => (byDept[c.dept] ||= []).push(c)); let k = 0
     requests.filter(q => ['scheduled', 'in_progress'].includes(q.status) && !q.crew).sort((a, b) => (a.scheduledFor || 0) - (b.scheduledFor || 0))
-      .forEach(q => { const cs = byDept[q.dept]; if (cs) q.crew = cs[k++ % cs.length].id }) }
+      .forEach(q => { const cs = byDept[q.dept]; if (cs) q.crew = cs[k++ % cs.length].id })
+    // a crew is on site at one place at a time
+    const seen = new Set()
+    requests.filter(q => q.status === 'in_progress' && q.crew).sort((a, b) => (b.id === 'REQ-2050') - (a.id === 'REQ-2050')).forEach(q => { if (seen.has(q.crew)) q.status = 'scheduled'; else seen.add(q.crew) }) }
 
   // crew 2 closed a few jobs yesterday, and dispatch has notes about today's route
   requests.filter(q => q.status === 'closed' && q.dept === 'publicworks').slice(0, 4).forEach((q, i) => {

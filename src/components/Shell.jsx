@@ -12,21 +12,25 @@ import { CATEGORIES, DEPARTMENTS, districtName } from '../data/city.js'
 import { useSession, useMe, useScope, setScope, signInAs, PEOPLE, ROLE_NAME, ROLE_HELP, DEPT_NAME, can, why, openDrawer, setPalette, useInbox, inboxItems, getSession } from '../session.js'
 import Drawer, { itemText } from './Drawer.jsx'
 
-// The mark: a location pin (a report about a place) inside an orbit (the coordinator
-// that keeps it moving until it is fixed).
+// The mark: three arcs, one per app (resident blue, AI prism, crew amber), closing a
+// loop around a place. One city problem, three apps, one loop.
 export function Logo({ size = 30 }) {
   return (
-    <svg className="logo" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg className="logo" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <linearGradient id="lgT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#30333B" /><stop offset="1" stopColor="#0E0F13" /></linearGradient>
-        <linearGradient id="lgE" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8EC5FF" /><stop offset=".3" stopColor="#B79CFF" /><stop offset=".55" stopColor="#FF9DCB" /><stop offset=".8" stopColor="#FFCF8A" /><stop offset="1" stopColor="#9BF0CF" /></linearGradient>
-        <linearGradient id="lgP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#D9DCE3" /></linearGradient>
+        <linearGradient id="pccBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2B2E37" /><stop offset="1" stopColor="#0B0C10" /></linearGradient>
+        <linearGradient id="pccHi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset=".45" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id="pccAi" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#B79CFF" /><stop offset="1" stopColor="#FF9DCB" /></linearGradient>
       </defs>
-      <rect x=".75" y=".75" width="30.5" height="30.5" rx="9.5" fill="url(#lgT)" stroke="url(#lgE)" strokeWidth="1.5" />
-      <ellipse cx="16" cy="20.6" rx="10.2" ry="3.3" fill="none" stroke="url(#lgE)" strokeWidth="1.3" opacity=".9" />
-      <path d="M16 5.6C11.7 5.6 8.6 8.8 8.6 12.9 8.6 18.2 16 25.2 16 25.2S23.4 18.2 23.4 12.9C23.4 8.8 20.3 5.6 16 5.6Z" fill="url(#lgP)" />
-      <circle cx="16" cy="12.9" r="3.1" fill="url(#lgE)" />
-      <path d="M8.3 21.6C10.6 22.9 13.2 23.6 16 23.6S21.4 22.9 23.7 21.6" fill="none" stroke="url(#lgE)" strokeWidth="1.3" strokeLinecap="round" />
+      <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#pccBg)" />
+      <rect x="1.5" y="1.5" width="61" height="61" rx="17.5" fill="none" stroke="url(#pccHi)" strokeWidth="1.5" />
+      <g fill="none" strokeWidth="4.6" strokeLinecap="round" className="logo-arcs">
+        <path d="M36.60 13.56 A19 19 0 0 1 50.26 37.24" stroke="#8EC5FF" />
+        <path d="M45.67 45.20 A19 19 0 0 1 18.33 45.20" stroke="url(#pccAi)" />
+        <path d="M13.74 37.24 A19 19 0 0 1 27.40 13.56" stroke="#FFCF8A" />
+      </g>
+      <path d="M32 21.6c-4.9 0-8.4 3.5-8.4 8.2 0 5.9 8.4 13.3 8.4 13.3s8.4-7.4 8.4-13.3c0-4.7-3.5-8.2-8.4-8.2z" fill="#fff" />
+      <circle cx="32" cy="29.8" r="2.9" fill="#15171C" />
     </svg>
   )
 }
@@ -318,9 +322,9 @@ function Palette() {
 const LOOP = [
   { k: 'report', label: 'Reported', icon: Smartphone, lane: 'res' },
   { k: 'sort', label: 'AI sorted', icon: Sparkles, lane: 'ai' },
-  { k: 'book', label: 'Accepted & assigned', icon: Building2, lane: 'city' },
+  { k: 'book', label: 'Assigned', icon: Building2, lane: 'city' },
   { k: 'fix', label: 'Crew fixes', icon: HardHat, lane: 'crew' },
-  { k: 'confirm', label: 'Resident confirms', icon: Check, lane: 'res' },
+  { k: 'confirm', label: 'Confirmed', icon: Check, lane: 'res' },
 ]
 export function loopStage(q) {
   const st = q.status

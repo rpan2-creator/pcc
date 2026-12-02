@@ -12,6 +12,8 @@ import { ago } from '../format.js'
 // Real basemap: OpenStreetMap vector tiles served by OpenFreeMap (no key), styled here so the
 // ground stays quiet and incidents carry the colour (Citizen), with a soft 3D city (Bump).
 const OFM = 'https://tiles.openfreemap.org'
+// For offline recording only: a local copy of the same tiles (never shipped with the site).
+const LOCAL = typeof window !== 'undefined' && window.PCC_TILES
 const FONT_R = ['Noto Sans Regular'], FONT_B = ['Noto Sans Bold']
 const PAL = {
   dark: {
@@ -48,9 +50,9 @@ function buildStyle(P, light) {
   const empty = { type: 'FeatureCollection', features: [] }
   return {
     version: 8,
-    glyphs: `${OFM}/fonts/{fontstack}/{range}.pbf`,
+    glyphs: LOCAL ? `${LOCAL}/fonts/{fontstack}/{range}.pbf` : `${OFM}/fonts/{fontstack}/{range}.pbf`,
     sources: {
-      omt: { type: 'vector', url: `${OFM}/planet`, attribution: '© OpenStreetMap contributors · OpenFreeMap' },
+      omt: LOCAL ? { type: 'vector', tiles: [`${LOCAL}/vt/{z}/{x}/{y}.pbf`], minzoom: 0, maxzoom: 14, attribution: '© OpenStreetMap contributors · OpenFreeMap' } : { type: 'vector', url: `${OFM}/planet`, attribution: '© OpenStreetMap contributors · OpenFreeMap' },
       routes: { type: 'geojson', data: empty },
       hoods: { type: 'geojson', data: { type: 'FeatureCollection', features: DISTRICTS.map(d => ({ type: 'Feature', properties: { name: d.name }, geometry: { type: 'Point', coordinates: d.ll } })) } },
       path: { type: 'geojson', data: empty },
@@ -177,7 +179,7 @@ export default function MapView({
     map.current = m
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
     m.scrollZoom.setWheelZoomRate(1 / 160)
-    m.on('load', () => { if (compact) for (const l of ['cluster', 'cluster-halo', 'cluster-n', 'single']) m.setLayoutProperty(l, 'visibility', 'none'); setReady(true); fitCity(false); setZoom(m.getZoom()) })
+    m.on('load', () => { if (compact || forcePins) for (const l of ['cluster', 'cluster-halo', 'cluster-n', 'single']) m.setLayoutProperty(l, 'visibility', 'none'); setReady(true); fitCity(false); setZoom(m.getZoom()) })
     m.on('zoomend', () => setZoom(m.getZoom()))
     m.on('zoom', () => setZoom(m.getZoom()))
     m.on('rotate', () => setBearing(m.getBearing()))
@@ -315,7 +317,7 @@ export default function MapView({
         <div className="mv-legend">
           {snow
             ? <><span><i style={{ background: '#30D158' }} />Within 2 h</span><span><i style={{ background: '#FF9F0A' }} />2–5 h</span><span><i style={{ background: '#FF453A' }} />Over 5 h</span></>
-            : <><span><i className="lv-high" />High</span><span><i className="lv-medium" />Medium</span><span><i className="lv-low" />Low</span><span className="hint">Number = merged reports</span></>}
+            : <><span><i className="lv-high" />High</span><span><i className="lv-medium" />Medium</span><span><i className="lv-low" />Low</span><span className="hint">Circle = requests nearby · badge = merged reports</span></>}
         </div>
       )}
     </div>

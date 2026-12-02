@@ -7,6 +7,7 @@ import { toLL } from '../data/city.js'
 import { EXTRA } from '../data/photos.js'
 import { CATEGORIES, districtName } from '../data/city.js'
 import { Photo, CatIcon, AgentMark, LEVEL } from '../components/ui.jsx'
+import { SAY, stateKey, resSay } from '../components/ui.jsx'
 import { Link, navigate, usePath } from '../router.jsx'
 import { time, ago, day } from '../format.js'
 import { FIXNOTE } from './RequestDetail.jsx'
@@ -353,16 +354,18 @@ function LiveLink({ s, q }) {
   if (!q) return null
   const msg = (s.inbox || []).find(m => m.reqId === q.id)
   const lastLog = s.audit.find(a => a.reqId === q.id && a.kind !== 'notify')
+  const sent = s.audit.find(a => a.reqId === q.id && a.kind === 'notify')
+  const tl = q.timeline[q.timeline.length - 1]
   return (
     <div className="card">
       <div className="cardhead"><Radio size={15} /><h3>Synced live</h3><span className="right tiny muted">{q.id}</span></div>
       <Link to={`/ops/requests/${q.id}`} className="notif">
-        <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><Building2 size={13} />Staff console · Public Works</div>
-        <div className="small" style={{ color: 'var(--tx2)', lineHeight: 1.5 }}>{lastLog ? lastLog.text : 'Waiting for the first action'}</div>
+        <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><Building2 size={13} />Staff console · {SAY.staff[stateKey(q)]}</div>
+        <div className="small" style={{ color: 'var(--tx2)', lineHeight: 1.5 }}>{lastLog ? lastLog.text : tl ? tl.text : 'Booked for your crew'}</div>
       </Link>
       <Link to={`/resident/issue/${q.id}`} className="notif">
-        <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><Smartphone size={13} />Resident app · Priya's phone</div>
-        <div className="small" style={{ color: 'var(--tx2)', lineHeight: 1.5 }}>{msg ? msg.text : 'No message sent yet'}</div>
+        <div className="row tiny muted" style={{ gap: 6, marginBottom: 4 }}><Smartphone size={13} />Resident app · {resSay(q)}</div>
+        <div className="small" style={{ color: 'var(--tx2)', lineHeight: 1.5 }}>{msg ? msg.text : sent ? sent.text : `${q.reports.length} resident${q.reports.length === 1 ? '' : 's'} follow this request`}</div>
       </Link>
     </div>
   )

@@ -1624,3 +1624,13 @@ button.link { border: 0; background: none; padding: 0; cursor: pointer; text-ali
 .photo:not(.ld)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(100deg, transparent 30%, rgba(var(--ink), .08) 50%, transparent 70%); background-size: 220% 100%; animation: shimmer 1.3s linear infinite; }
 @keyframes shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .phone .screen .donefx { position: absolute; }
+.brand:hover .logo { transform: none; }
+.logo-arcs { transform-origin: 32px 32px; transition: transform .8s var(--ease); }
+.brand:hover .logo-arcs { transform: rotate(120deg); }
+
+.lb-case b { white-space: nowrap; }
+@media (max-width: 1640px) { .lb-what { display: none; } }
+.lnav:not(.scrolled) { background: linear-gradient(rgba(var(--bg-rgb), .92), rgba(var(--bg-rgb), 0)); }
+.hpc { background: var(--glass-solid) padding-box, var(--edge-hi) border-box; }
+.srcgrid .seg, .srcs .seg { display: flex; width: 100%; }
+.srcgrid .seg button, .srcs .seg button { flex: 1; padding: 0 6px; font-size: 11.5px; white-space: nowrap; }
